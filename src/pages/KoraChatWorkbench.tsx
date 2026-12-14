@@ -483,8 +483,8 @@ export const KoraChatWorkbench: React.FC = () => {
         </section>
 
         {/* Right: Evidence Rerank Cards & 3-Tier Memory Monitor */}
-        <aside className="lg:col-span-4">
-          <div className="sticky top-[72px] rounded-xl border border-slate-200 bg-white shadow-xs">
+        <aside className="min-w-0 lg:col-span-4">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-xs lg:sticky lg:top-[72px]">
             <div className="flex border-b border-slate-200 px-3 pt-2">
               <button
                 type="button"

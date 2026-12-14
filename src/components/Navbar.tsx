@@ -17,8 +17,8 @@ const NAV_ITEMS: { path: RoutePath; label: string; tag?: string }[] = [
 
 export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
   return (
-    <header className="sticky top-0 z-40 h-14 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <button
             type="button"

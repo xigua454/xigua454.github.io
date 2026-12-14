@@ -730,13 +730,13 @@ export const TalentEvalWorkbench: React.FC = () => {
       <section className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500">目标岗位 JD</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="shrink-0 text-xs font-semibold text-slate-500">目标岗位 JD</span>
               <select
                 aria-label="选择目标岗位 JD"
                 value={selectedJdId}
                 onChange={(e) => handleSelectJd(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
               >
                 {JOB_DESCRIPTIONS.map((jd) => (
                   <option key={jd.id} value={jd.id}>
@@ -1341,8 +1341,8 @@ export const TalentEvalWorkbench: React.FC = () => {
         </section>
 
         {/* Right Column: Evidence PDF Viewer & MCP Audit Log */}
-        <aside className="lg:col-span-4">
-          <div className="sticky top-[72px] rounded-xl border border-slate-200 bg-white shadow-xs">
+        <aside className="min-w-0 lg:col-span-4">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-xs lg:sticky lg:top-[72px]">
             {/* Tabs */}
             <div className="flex border-b border-slate-200 px-3 pt-2">
               <button

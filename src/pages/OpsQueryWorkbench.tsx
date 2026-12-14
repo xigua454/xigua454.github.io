@@ -267,7 +267,7 @@ export const OpsQueryWorkbench: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-1.5 font-mono text-[11px] text-blue-900 tabular-nums">
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-1.5 font-mono text-[11px] text-blue-900 tabular-nums">
               <span>FastAPI + LangChain</span>
               <span className="text-blue-300">|</span>
               <span>Simple / Complex 路由</span>
@@ -470,7 +470,7 @@ export const OpsQueryWorkbench: React.FC = () => {
         </aside>
 
         {/* Right Column: Multi-Turn ChatBI Feed (newest first so new answers appear immediately at top) */}
-        <section className="space-y-4 lg:col-span-8">
+        <section className="min-w-0 space-y-4 lg:col-span-8">
           {isExecuting && (
             <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
               <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
