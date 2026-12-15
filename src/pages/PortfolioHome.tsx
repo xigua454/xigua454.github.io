@@ -124,28 +124,53 @@ const TECH_GROUPS = [
 
 export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
   return (
-    <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:py-10">
+    <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-10 sm:px-6 sm:pt-8 lg:pt-10">
       {/* Hero Section */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+      <section className="surface-card relative overflow-hidden p-6 sm:p-9 lg:p-11">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-40 -right-24 h-[420px] w-[620px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(closest-side, rgba(37,99,235,0.14), rgba(37,99,235,0) 100%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-48 -left-24 h-[360px] w-[520px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(closest-side, rgba(14,165,233,0.10), rgba(14,165,233,0) 100%)',
+          }}
+        />
+
+        <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-center lg:gap-12">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-blue-50/90 px-3 py-1 text-xs font-medium text-blue-700">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>企业级 AI Agent 工程架构与业务决策套件</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              xigua454 <span className="font-normal text-slate-400">/</span>{' '}
-              <span className="text-blue-600">Agent 工程化与可信 RAG 系统实践</span>
+
+            <h1 className="mt-5 text-[28px] leading-[1.2] font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
+              xigua454 <span className="font-normal text-slate-300">/</span>{' '}
+              <span className="bg-gradient-to-r from-blue-600 to-sky-500 bg-clip-text text-transparent">
+                Agent 工程化与可信 RAG 系统实践
+              </span>
             </h1>
-            <p className="text-sm leading-relaxed text-slate-600 sm:text-[15px]">
-              面向高合规与高确定性企业场景，覆盖<strong className="font-semibold text-slate-800">智能招聘决策、IT 运维监控问数、智能客服与知识库</strong>三大核心工作台，
-              完整落地多智能体状态编排、复合检索精排、原件级证据溯源与角色行级权限隔离。
+
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:text-[15px]">
+              面向高合规与高确定性企业场景，覆盖
+              <strong className="font-semibold text-slate-800">
+                智能招聘决策、IT 运维监控问数、智能客服与知识库
+              </strong>
+              三大核心工作台，完整落地多智能体状态编排、复合检索精排、原件级证据溯源与角色行级权限隔离。
             </p>
-            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={() => onNavigate('/talent-eval')}
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700 sm:w-auto"
+                className="btn-primary w-full text-sm sm:w-auto"
               >
                 <span>进入智聘人才决策系统</span>
                 <ArrowRight className="h-4 w-4" />
@@ -154,7 +179,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                 href="https://github.com/xigua454"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
+                className="btn-secondary w-full text-sm sm:w-auto"
               >
                 <GitBranch className="h-4 w-4 text-slate-500" />
                 <span>访问 GitHub 主页</span>
@@ -163,19 +188,16 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[460px] lg:grid-cols-1">
+          <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[440px] lg:grid-cols-1">
             {HIGHLIGHT_METRICS.map((m) => (
-              <div
-                key={m.label}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3.5"
-              >
-                <div className="flex flex-col gap-1 lg:flex-row lg:items-baseline lg:justify-between">
-                  <span className="whitespace-nowrap font-mono text-[clamp(1.125rem,4.2vw,1.3rem)] font-bold tracking-tight text-slate-900 tabular-nums">
+              <div key={m.label} className="surface-panel px-4 py-4">
+                <div className="flex flex-col gap-1 lg:flex-row lg:items-baseline lg:justify-between lg:gap-3">
+                  <span className="font-mono text-[clamp(1.25rem,4.4vw,1.5rem)] font-bold tracking-tight text-slate-900 tabular-nums">
                     {m.value}
                   </span>
                   <span className="text-xs font-medium text-blue-700">{m.label}</span>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{m.detail}</p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">{m.detail}</p>
               </div>
             ))}
           </div>
@@ -183,11 +205,13 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
       </section>
 
       {/* Projects Matrix */}
-      <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between">
+      <section className="mt-12">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">核心项目工作台矩阵</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+              核心项目工作台矩阵
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 sm:text-[13px]">
               点击任意项目卡片进入对应控制台，查看结构化状态流转与可回溯设计
             </p>
           </div>
@@ -197,25 +221,19 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {PROJECTS.map((proj) => {
             const isLive = proj.statusTone === 'live';
             return (
               <article
                 key={proj.id}
-                className={`flex flex-col justify-between rounded-xl border bg-white p-5 transition-all ${
-                  isLive
-                    ? 'border-blue-200 shadow-sm ring-1 ring-blue-100 hover:border-blue-300'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className="surface-card surface-card-interactive flex flex-col justify-between p-6"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        isLive
-                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                          : 'bg-slate-100 text-slate-600'
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        isLive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       <span
@@ -228,13 +246,17 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                     <span className="font-mono text-[11px] text-slate-400">{proj.period}</span>
                   </div>
 
-                  <h3 className="mt-3 text-base font-bold text-slate-900">{proj.title}</h3>
-                  <p className="text-xs font-medium text-blue-600">{proj.subtitle}</p>
-                  <p className="mt-2.5 text-xs leading-relaxed text-slate-600">{proj.description}</p>
+                  <h3 className="mt-4 text-lg font-semibold tracking-tight text-slate-900">
+                    {proj.title}
+                  </h3>
+                  <p className="mt-1 text-[13px] font-medium text-blue-600">{proj.subtitle}</p>
+                  <p className="mt-3 text-[13px] leading-relaxed text-slate-600">
+                    {proj.description}
+                  </p>
 
-                  <ul className="mt-3.5 space-y-2">
+                  <ul className="mt-4 space-y-2.5">
                     {proj.highlights.map((h) => (
-                      <li key={h} className="flex items-start gap-2 text-xs text-slate-700">
+                      <li key={h} className="flex items-start gap-2 text-xs leading-relaxed text-slate-700">
                         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
                         <span>{h}</span>
                       </li>
@@ -242,26 +264,26 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                   </ul>
                 </div>
 
-                <div className="mt-5 border-t border-slate-100 pt-4">
+                <div className="mt-6">
                   <div className="flex flex-wrap gap-1.5">
                     {proj.stack.map((tech) => (
                       <span
                         key={tech}
-                        className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600"
+                        className="rounded-md bg-slate-100/80 px-2 py-1 font-mono text-[11px] text-slate-600"
                       >
                         {tech}
                       </span>
                     ))}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2">
+                  <div className="mt-5 flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => onNavigate(proj.route)}
-                      className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
                         isLive
-                          ? 'bg-blue-600 text-white hover:bg-blue-700'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white hover:bg-slate-800'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
                       }`}
                     >
                       <span>{isLive ? '进入业务工作台' : '查看系统概览'}</span>
@@ -271,7 +293,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                       href={proj.githubUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="inline-flex min-h-[42px] items-center gap-1 rounded-xl bg-white px-3.5 py-2 text-xs font-medium text-slate-600 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50 hover:text-slate-900"
                       title="仓库说明与架构文档"
                     >
                       <span>Repo</span>
@@ -286,23 +308,27 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
       </section>
 
       {/* Tech Stack Matrix */}
-      <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <Layers className="h-4 w-4 text-blue-600" />
-          <h2 className="text-base font-semibold text-slate-900">平台底层技术架构矩阵</h2>
+      <section className="surface-card mt-12 p-6 sm:p-8">
+        <div className="mb-6 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <Layers className="h-4 w-4" />
+          </span>
+          <h2 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+            平台底层技术架构矩阵
+          </h2>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {TECH_GROUPS.map((g) => {
             const Icon = g.icon;
             return (
-              <div key={g.title} className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
+              <div key={g.title} className="surface-panel p-5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
                   <Icon className="h-4 w-4 text-blue-600" />
                   <span>{g.title}</span>
                 </div>
-                <ul className="mt-2.5 space-y-1.5">
+                <ul className="mt-3 space-y-2">
                   {g.items.map((item) => (
-                    <li key={item} className="font-mono text-xs text-slate-600">
+                    <li key={item} className="font-mono text-xs leading-relaxed text-slate-600">
                       · {item}
                     </li>
                   ))}

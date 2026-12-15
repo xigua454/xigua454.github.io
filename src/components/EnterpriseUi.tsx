@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
+import { useOverlay } from '../hooks/useOverlay';
 
 export interface MobileTabItem<T extends string> {
   id: T;
@@ -24,22 +25,35 @@ export function MobileTabCapsule<T extends string>({
   onSelect: (tab: T) => void;
 }) {
   return (
-    <div className="sticky top-[92px] z-30 -mx-4 mb-3 border-b border-slate-200/80 bg-[#F8FAFC]/95 px-4 py-2 backdrop-blur-sm lg:hidden">
-      <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+    <div
+      className="sticky z-30 -mx-4 mb-4 px-4 pt-2.5 pb-3 sm:-mx-6 sm:px-6 lg:hidden"
+      style={{
+        top: 'var(--nav-h, 108px)',
+        backgroundImage:
+          'linear-gradient(180deg, rgba(246,248,251,0.96) 0%, rgba(246,248,251,0.92) 72%, rgba(246,248,251,0) 100%)',
+      }}
+    >
+      <div
+        role="tablist"
+        aria-label="移动端视图切换"
+        className="grid grid-cols-3 gap-1 rounded-2xl bg-white/90 p-1 shadow-[0_1px_1px_rgba(15,23,42,0.03),0_10px_28px_-16px_rgba(15,23,42,0.22)] ring-1 ring-slate-200/70 backdrop-blur-md"
+      >
         {tabs.map((t) => {
           const active = activeTab === t.id;
           return (
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => {
                 onSelect(t.id);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[42px] truncate rounded-xl px-2 py-1.5 text-[13px] font-semibold transition-all ${
                 active
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-50'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
               }`}
             >
               {t.label}
@@ -58,7 +72,7 @@ export const ArchDrawerTrigger: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50 hover:text-slate-900"
   >
     <Layers className="h-3.5 w-3.5 text-slate-500" />
     <span>{label}</span>
@@ -86,46 +100,54 @@ export const ArchSpecDrawer: React.FC<{
   sections: ArchSectionItem[];
   extraContent?: React.ReactNode;
 }> = ({ open, onClose, title, subtitle, metrics, sections, extraContent }) => {
+  useOverlay(open, onClose);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-lg flex-col border-l border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-[2px]"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
               <Layers className="h-4 w-4" />
             </span>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-              <p className="text-[11px] text-slate-500">{subtitle}</p>
+            <div className="min-w-0">
+              <h3 className="truncate text-[15px] font-semibold text-slate-900">{title}</h3>
+              <p className="truncate text-[11px] text-slate-500">{subtitle}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
             aria-label="关闭抽屉"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-xs">
           <div>
-            <div className="mb-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+            <div className="mb-2.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               核心评测与运行基线
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               {metrics.map((m) => (
-                <div
-                  key={m.label}
-                  className="rounded-lg border border-slate-200 bg-slate-50/80 p-3"
-                >
-                  <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
+                <div key={m.label} className="surface-panel p-3.5">
+                  <div className="font-mono text-lg font-bold tracking-tight text-slate-900 tabular-nums">
                     {m.value}
                   </div>
-                  <div className="mt-0.5 font-semibold text-blue-700">{m.label}</div>
+                  <div className="mt-1 font-semibold text-blue-700">{m.label}</div>
                   {m.note && (
                     <div className="mt-1 text-[11px] leading-snug text-slate-500">{m.note}</div>
                   )}
@@ -135,19 +157,16 @@ export const ArchSpecDrawer: React.FC<{
           </div>
 
           {sections.map((sec) => (
-            <div
-              key={sec.title}
-              className="rounded-xl border border-slate-200 bg-white p-3.5"
-            >
+            <div key={sec.title} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-900">{sec.title}</span>
+                <span className="font-semibold text-slate-900">{sec.title}</span>
                 {sec.badge && (
-                  <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-700">
+                  <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-blue-700">
                     {sec.badge}
                   </span>
                 )}
               </div>
-              <ul className="mt-2 space-y-1.5 text-slate-600">
+              <ul className="mt-2.5 space-y-2 text-slate-600">
                 {sec.items.map((it) => (
                   <li key={it} className="leading-relaxed">
                     · {it}
@@ -160,11 +179,11 @@ export const ArchSpecDrawer: React.FC<{
           {extraContent}
         </div>
 
-        <div className="flex items-center justify-end border-t border-slate-200 bg-slate-50 px-5 py-3">
+        <div className="flex items-center justify-end border-t border-slate-200/70 bg-slate-50/70 px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.99] sm:w-auto"
           >
             关闭
           </button>
@@ -185,19 +204,19 @@ export const PipelineStepStrip: React.FC<{
   actionLabel?: string;
   onAction?: () => void;
 }> = ({ title, steps, activeIdx, status, summaryText, actionLabel, onAction }) => {
-  const borderCls =
+  const toneCls =
     status === 'error'
-      ? 'border-rose-200 bg-rose-50/40'
+      ? 'bg-rose-50/60 ring-rose-200/70'
       : status === 'paused'
-        ? 'border-amber-200 bg-amber-50/50'
+        ? 'bg-amber-50/60 ring-amber-200/70'
         : status === 'running'
-          ? 'border-blue-200 bg-blue-50/50'
-          : 'border-slate-200 bg-slate-50/70';
+          ? 'bg-blue-50/60 ring-blue-200/70'
+          : 'surface-panel';
 
   return (
-    <div className={`rounded-lg border p-2.5 text-xs ${borderCls}`}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+    <div className={`rounded-2xl p-3.5 text-xs ring-1 ring-inset ${toneCls}`}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-800">
           {status === 'running' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
           ) : status === 'paused' ? (
@@ -208,16 +227,14 @@ export const PipelineStepStrip: React.FC<{
             <Activity className="h-3.5 w-3.5 text-emerald-600" />
           )}
           <span>{title}</span>
-          {summaryText && (
-            <span className="font-normal text-slate-500">· {summaryText}</span>
-          )}
+          {summaryText && <span className="font-normal text-slate-500">· {summaryText}</span>}
         </div>
 
         {actionLabel && onAction && (
           <button
             type="button"
             onClick={onAction}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-blue-700 shadow-[inset_0_0_0_1px_#dbe6f7] transition-colors hover:bg-blue-50"
           >
             <span>{actionLabel}</span>
           </button>
@@ -229,7 +246,7 @@ export const PipelineStepStrip: React.FC<{
           const isCompleted = status === 'done' || idx < activeIdx;
           const isCurrent = status !== 'done' && status !== 'idle' && idx === activeIdx;
 
-          let pillCls = 'border border-slate-200/80 bg-white text-slate-400';
+          let pillCls = 'bg-white/80 text-slate-400 ring-1 ring-inset ring-slate-200/70';
           if (isCurrent && status === 'error') {
             pillCls = 'bg-rose-600 text-white font-semibold';
           } else if (isCurrent && status === 'paused') {
@@ -237,13 +254,13 @@ export const PipelineStepStrip: React.FC<{
           } else if (isCurrent && status === 'running') {
             pillCls = 'bg-blue-600 text-white font-semibold';
           } else if (isCompleted) {
-            pillCls = 'border border-emerald-200 bg-emerald-50/90 text-emerald-800 font-medium';
+            pillCls = 'bg-emerald-50 text-emerald-800 font-medium ring-1 ring-inset ring-emerald-200/70';
           }
 
           return (
             <div
               key={step}
-              className={`truncate rounded px-2 py-1 text-center transition-colors sm:flex-1 ${pillCls}`}
+              className={`truncate rounded-lg px-2.5 py-1.5 text-center transition-colors sm:flex-1 ${pillCls}`}
               title={step}
             >
               {step}
@@ -276,20 +293,31 @@ export const FeedbackModal: React.FC<{
   secondaryLabel,
   onClose,
 }) => {
+  useOverlay(open, onClose);
+
   if (!open) return null;
 
   const headerTone =
     tone === 'error'
-      ? 'bg-rose-50/70 border-rose-200 text-rose-700'
+      ? 'bg-rose-50/70 text-rose-700'
       : tone === 'warning'
-        ? 'bg-amber-50/70 border-amber-200 text-amber-700'
-        : 'bg-emerald-50/70 border-emerald-200 text-emerald-700';
+        ? 'bg-amber-50/70 text-amber-700'
+        : 'bg-emerald-50/70 text-emerald-700';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className={`flex items-center justify-between border-b px-5 py-3.5 ${headerTone}`}>
-          <div className="flex items-center gap-2">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[2px]"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
+      >
+        <div className={`flex items-center justify-between gap-3 px-5 py-4 ${headerTone}`}>
+          <div className="flex min-w-0 items-center gap-2">
             {tone === 'error' ? (
               <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
             ) : tone === 'warning' ? (
@@ -297,28 +325,29 @@ export const FeedbackModal: React.FC<{
             ) : (
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             )}
-            <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+            <h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-white/60 hover:text-slate-700"
+            aria-label="关闭提示"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/70 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-3.5 p-5 text-xs">
+        <div className="space-y-4 p-5 text-xs">
           <p className="leading-relaxed text-slate-600">{description}</p>
           {children}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-200/70 bg-slate-50/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end">
           {secondaryLabel && (
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className="btn-secondary w-full text-xs sm:w-auto"
             >
               {secondaryLabel}
             </button>
@@ -332,7 +361,7 @@ export const FeedbackModal: React.FC<{
                 onClose();
               }
             }}
-            className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            className="btn-primary w-full text-xs sm:w-auto"
           >
             {primaryLabel}
           </button>

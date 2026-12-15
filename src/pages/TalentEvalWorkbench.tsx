@@ -47,6 +47,7 @@ import {
 } from '../components/EnterpriseUi';
 import { ResumeUploadModal } from '../components/ResumeUploadModal';
 import { SimulatedPdfModal } from '../components/SimulatedPdfModal';
+import { useOverlay } from '../hooks/useOverlay';
 
 const EDU_RANK: Record<EducationLevel, number> = {
   大专: 1,
@@ -176,6 +177,17 @@ export const TalentEvalWorkbench: React.FC = () => {
     const t = setTimeout(() => setToastMsg(null), 3200);
     return () => clearTimeout(t);
   }, [toastMsg]);
+
+  useOverlay(traceOpen, () => {
+    setTraceOpen(false);
+    setTraceRunning(false);
+  });
+  useOverlay(hitlOpen, () => setHitlOpen(false));
+  useOverlay(nullModalTarget !== null, () => setNullModalTarget(null));
+  useOverlay(queryHitlOpen, () => {
+    setQueryHitlOpen(false);
+    setEvalStage('done');
+  });
 
   // Reset per-JD state cleanly when switching JD
   const handleSelectJd = (jdId: string) => {
@@ -369,6 +381,8 @@ export const TalentEvalWorkbench: React.FC = () => {
 
   const selectedCandidate: CandidateProfile | null = selectedRow?.candidate ?? null;
 
+  useOverlay(tieBreakerModalOpen && closeScorePair !== null, () => setTieBreakerModalOpen(false));
+
   // Scroll & flash PDF chunk when clicking an evidence badge (open modal on mobile)
   const handleLocateEvidence = (chunkId: string) => {
     setRightTab('evidence');
@@ -411,6 +425,7 @@ export const TalentEvalWorkbench: React.FC = () => {
 
   // Apply HITL Checkpoint clarification
   const handleConfirmHitl = () => {
+    const jdId = currentJd.id;
     const opt = currentJd.hitlScenario.options.find((o) => o.id === hitlSelectedOpt);
     if (!opt) return;
     setHitlResuming(true);
@@ -419,7 +434,7 @@ export const TalentEvalWorkbench: React.FC = () => {
       setHitlOpen(false);
       setHitlOverrides((prev) => ({
         ...prev,
-        [`${currentJd.id}:${opt.affectedCandidateId}`]: {
+        [`${jdId}:${opt.affectedCandidateId}`]: {
           score: opt.newScore,
           badge: opt.newBadge,
           ruleLabel: opt.label,
@@ -574,7 +589,13 @@ export const TalentEvalWorkbench: React.FC = () => {
       showToast('当前岗位至少需保留 1 份候选人档案');
       return;
     }
+    const remaining = candidates.filter((c) => c.id !== cand.id);
     setCandidates((prev) => prev.filter((c) => c.id !== cand.id));
+    if (selectedCandId === cand.id) {
+      setSelectedCandId(remaining[0]?.id ?? '');
+      setActiveChunkId(null);
+      setFlashChunkId(null);
+    }
     showToast(`已归档移除「${cand.name}」并同步清理检索索引`);
   };
 
@@ -616,10 +637,10 @@ export const TalentEvalWorkbench: React.FC = () => {
   }, [currentJd]);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 pt-5 pb-10 sm:px-6">
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed right-5 bottom-5 z-50 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+        <div className="fixed right-4 bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl sm:right-6 sm:bottom-6 sm:left-auto">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>{toastMsg}</span>
         </div>
@@ -638,22 +659,24 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* Natural Language HR Search & Persistent Observability Strip */}
       <section
-        className={`mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+        className={`mb-6 surface-card p-5 sm:p-6 ${
           mobileTab === 'list' ? 'block' : 'hidden lg:block'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white">
-              智能寻访
-            </span>
-            <span className="font-semibold text-slate-900">
-              按岗位需求自动匹配人才库并生成多维证据评估报告
-            </span>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                智能寻访
+              </span>
+              <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+                按岗位需求自动匹配人才库并生成多维证据评估报告
+              </h1>
+            </div>
             <button
               type="button"
               onClick={() => setMobileTab('config')}
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 lg:hidden"
+              className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-slate-100/80 px-3 py-1 text-[11px] font-medium text-blue-700 lg:hidden"
             >
               当前岗位：{currentJd.title.split('（')[0]} · 筛选设置
             </button>
@@ -662,7 +685,7 @@ export const TalentEvalWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={() => setUploadModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 lg:hidden"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 lg:hidden"
             >
               <FileUp className="h-3.5 w-3.5 text-emerald-600" />
               <span>导入简历</span>
@@ -676,22 +699,22 @@ export const TalentEvalWorkbench: React.FC = () => {
             e.preventDefault();
             handleStartEvalFromQuery();
           }}
-          className="mt-3 flex flex-col gap-2 sm:flex-row"
+          className="mt-4 flex flex-col gap-2.5 sm:flex-row"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={hrQueryInput}
               onChange={(e) => setHrQueryInput(e.target.value)}
               placeholder="输入招聘要求，如：找北京 3 年以上熟悉 Python、LangGraph 和 RAG 的后端工程师"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+              className="field-input w-full py-2.5 pr-3 pl-10 text-sm"
             />
           </div>
           <button
             type="submit"
             disabled={evalStage === 'running'}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-60"
+            className="btn-primary shrink-0 text-xs"
           >
             {evalStage === 'running' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -702,7 +725,7 @@ export const TalentEvalWorkbench: React.FC = () => {
           </button>
         </form>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px]">
           <span className="text-slate-400">常用寻访模板：</span>
           <button
             type="button"
@@ -711,7 +734,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 '找北京 2 年以上熟悉 Python、LangGraph、RAG 的 AI Agent 后端工程师',
               )
             }
-            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700"
+            className="min-h-[32px] rounded-full bg-slate-100/80 px-3 py-1 font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
           >
             AI Agent 后端（≥2年）
           </button>
@@ -720,7 +743,7 @@ export const TalentEvalWorkbench: React.FC = () => {
             onClick={() =>
               handleStartEvalFromQuery('帮我找一个靠谱的 AI 后端工程师，能扛事就行')
             }
-            className="rounded-full border border-amber-200 bg-amber-50/70 px-2.5 py-0.5 font-medium text-amber-800 hover:bg-amber-100"
+            className="min-h-[32px] rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-800 transition-colors hover:bg-amber-100"
           >
             宽泛需求（触发口径澄清）
           </button>
@@ -731,13 +754,13 @@ export const TalentEvalWorkbench: React.FC = () => {
                 '找北京 3 年以上熟悉 Java、SpringBoot、MySQL 高并发的后端工程师',
               )
             }
-            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700"
+            className="min-h-[32px] rounded-full bg-slate-100/80 px-3 py-1 font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
           >
             Java 分布式后端（≥3年）
           </button>
         </div>
 
-        <div className="mt-3">
+        <div className="mt-4">
           <PipelineStepStrip
             title={
               evalStage === 'hitl_paused'
@@ -774,19 +797,19 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* Top Control Strip */}
       <section
-        className={`relative rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+        className={`surface-card p-5 ${
           mobileTab === 'config' ? 'block' : 'hidden lg:block'
         }`}
       >
-        <div className="flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="shrink-0 text-xs font-semibold text-slate-500">招聘岗位</span>
               <select
                 aria-label="选择招聘岗位"
                 value={selectedJdId}
                 onChange={(e) => handleSelectJd(e.target.value)}
-                className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                className="field-input max-w-full px-3 py-2 text-xs font-semibold"
               >
                 {JOB_DESCRIPTIONS.map((jd) => (
                   <option key={jd.id} value={jd.id}>
@@ -795,8 +818,6 @@ export const TalentEvalWorkbench: React.FC = () => {
                 ))}
               </select>
             </div>
-
-            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
 
             {/* Hard Filters */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -808,7 +829,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 aria-label="最低学历"
                 value={minEdu}
                 onChange={(e) => setMinEdu(e.target.value as '全部' | EducationLevel)}
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                className="field-input px-2.5 py-2 text-xs"
               >
                 <option value="全部">学历不限</option>
                 <option value="本科">本科及以上</option>
@@ -819,7 +840,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 aria-label="最低年限"
                 value={minYears}
                 onChange={(e) => setMinYears(Number(e.target.value))}
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                className="field-input px-2.5 py-2 text-xs"
               >
                 <option value={0}>年限不限</option>
                 <option value={2}>≥ 2 年经验</option>
@@ -827,7 +848,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 <option value={4}>≥ 4 年经验</option>
               </select>
 
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-medium text-slate-400">必备技能：</span>
                 {availableSkillPool.slice(0, 6).map((sk) => {
                   const active = requiredSkills.includes(sk);
@@ -836,10 +857,10 @@ export const TalentEvalWorkbench: React.FC = () => {
                       key={sk}
                       type="button"
                       onClick={() => toggleSkill(sk)}
-                      className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                      className={`min-h-[32px] rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
                         active
                           ? 'bg-blue-600 text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                          : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
                       }`}
                     >
                       {sk}
@@ -855,7 +876,7 @@ export const TalentEvalWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={() => setUploadModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
             >
               <FileUp className="h-3.5 w-3.5 text-emerald-600" />
               <span>+ 导入候选人简历</span>
@@ -864,7 +885,7 @@ export const TalentEvalWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={() => setHitlOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
             >
               <Zap className="h-3.5 w-3.5 text-amber-600" />
               <span>口径复核</span>
@@ -874,14 +895,14 @@ export const TalentEvalWorkbench: React.FC = () => {
       </section>
 
       {/* Main 3-Column Enterprise Workbench */}
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Dynamic Dimensions & Benchmarks */}
         <aside
           className={`space-y-4 lg:col-span-3 ${
             mobileTab === 'config' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <SlidersHorizontal className="h-4 w-4 text-blue-600" />
@@ -939,7 +960,7 @@ export const TalentEvalWorkbench: React.FC = () => {
           </div>
 
           {/* Position Recruitment Specification Summary */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-blue-600" />
               <span>当前岗位录用规格</span>
@@ -974,7 +995,7 @@ export const TalentEvalWorkbench: React.FC = () => {
         >
           {/* Candidate List */}
           <div
-            className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+            className={`surface-card p-5 ${
               mobileTab === 'list' ? 'block' : 'hidden lg:block'
             }`}
           >
@@ -985,10 +1006,10 @@ export const TalentEvalWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setOnlyShowPassed((v) => !v)}
-                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`min-h-[36px] rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
                   onlyShowPassed
-                    ? 'border-blue-200 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
                 }`}
               >
                 {onlyShowPassed
@@ -1041,7 +1062,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setOnlyShowPassed(false)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50"
                   >
                     查看全部候选人
                   </button>
@@ -1072,10 +1093,10 @@ export const TalentEvalWorkbench: React.FC = () => {
                       setMobileTab('report');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`w-full rounded-lg border p-3 text-left transition-all ${
+                    className={`w-full rounded-2xl p-4 text-left transition-all ${
                       isSelected
-                        ? 'border-blue-500 bg-blue-50/40 ring-1 ring-blue-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                        ? 'bg-blue-50/60 shadow-[0_1px_2px_rgba(37,99,235,0.08)] ring-1 ring-blue-500/30'
+                        : 'bg-slate-50/60 hover:bg-slate-100/70'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1154,7 +1175,7 @@ export const TalentEvalWorkbench: React.FC = () => {
           {/* Selected Candidate Deep-Dive */}
           {selectedRow && selectedCandidate ? (
           <div
-            className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+            className={`surface-card p-5 ${
               mobileTab === 'report' ? 'block' : 'hidden lg:block'
             }`}
           >
@@ -1165,7 +1186,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   setMobileTab('list');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回列表</span>
@@ -1194,7 +1215,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleDeleteCandidate(selectedCandidate)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-rose-600 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-rose-50"
                   title="删除材料并级联清理 Milvus 向量"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1203,7 +1224,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleCopyMarkdownReport}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50"
                 >
                   <ClipboardCopy className="h-3.5 w-3.5 text-blue-600" />
                   <span>复制 Markdown 报告</span>
@@ -1212,7 +1233,7 @@ export const TalentEvalWorkbench: React.FC = () => {
             </div>
 
             {/* Recommendation & Risks */}
-            <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed text-slate-700">
+            <div className="surface-panel mt-3.5 p-4 text-xs leading-relaxed text-slate-700">
               <div className="font-semibold text-slate-900">可回溯综合推荐结论</div>
               <p className="mt-1">{selectedRow.evalData.recommendation}</p>
               {selectedRow.evalData.riskItems.length > 0 && (
@@ -1244,7 +1265,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 return (
                   <div
                     key={dimEval.dimensionId}
-                    className="rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-300"
+                    className="surface-panel p-4 transition-colors hover:bg-slate-100/70"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -1369,16 +1390,16 @@ export const TalentEvalWorkbench: React.FC = () => {
             mobileTab === 'report' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="rounded-xl border border-slate-200 bg-white shadow-xs lg:sticky lg:top-[72px]">
+          <div className="surface-card overflow-hidden lg:sticky lg:top-[calc(var(--nav-h,108px)+16px)]">
             {/* Tabs */}
-            <div className="flex border-b border-slate-200 px-3 pt-2">
+            <div className="flex gap-1 p-2">
               <button
                 type="button"
                 onClick={() => setRightTab('evidence')}
-                className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
                   rightTab === 'evidence'
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-800'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -1387,10 +1408,10 @@ export const TalentEvalWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRightTab('mcp')}
-                className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
                   rightTab === 'mcp'
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-800'
                 }`}
               >
                 <Lock className="h-3.5 w-3.5" />
@@ -1405,7 +1426,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               selectedCandidate ? (
               <div className="p-4">
                 {/* Document Version Metadata */}
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px]">
+                <div className="surface-panel p-3.5 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-800">
                       {selectedCandidate.name} · 简历解析原件
@@ -1438,7 +1459,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   {selectedCandidate.resumeDoc.pages.map((page) => (
                     <div
                       key={page.pageNumber}
-                      className="rounded-lg border border-slate-200 bg-slate-50/40 p-3"
+                      className="rounded-xl bg-slate-50/60 p-3"
                     >
                       <div className="mb-2 flex items-center justify-between border-b border-slate-200/80 pb-1.5 text-[11px]">
                         <span className="font-mono font-semibold text-slate-600">
@@ -1460,16 +1481,16 @@ export const TalentEvalWorkbench: React.FC = () => {
                                 chunkRefs.current[chunk.chunkId] = el;
                               }}
                               onClick={() => setActiveChunkId(chunk.chunkId)}
-                              className={`cursor-pointer rounded-md border p-2.5 text-xs transition-all ${
+                              className={`cursor-pointer rounded-xl p-3 text-xs transition-all ${
                                 isFlashing ? 'chunk-flash ' : ''
                               }${
                                 isFocused
                                   ? isConflict
-                                    ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-300'
-                                    : 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-300'
+                                    ? 'bg-rose-50/80 ring-1 ring-rose-300'
+                                    : 'bg-blue-50/80 ring-1 ring-blue-300'
                                   : isConflict
-                                    ? 'border-rose-200 bg-rose-50/30 hover:border-rose-300'
-                                    : 'border-slate-200 bg-white hover:border-slate-300'
+                                    ? 'bg-rose-50/40 ring-1 ring-rose-200/70 hover:bg-rose-50/70'
+                                    : 'bg-white ring-1 ring-slate-200/70 hover:bg-slate-50'
                               }`}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-1">
@@ -1518,7 +1539,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               )
             ) : (
               <div className="p-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
+                <div className="surface-panel p-3.5 text-[11px] text-slate-600">
                   <div className="font-semibold text-slate-900">
                     MCP Streamable HTTP 只读安全审计
                   </div>
@@ -1533,8 +1554,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                     return (
                       <div
                         key={log.id}
-                        className={`rounded-lg border p-3 text-xs ${
-                          is404 ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-white'
+                        className={`rounded-xl p-3.5 text-xs ${
+                          is404 ? 'bg-rose-50/50 ring-1 ring-rose-200/70' : 'surface-panel'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -1579,12 +1600,24 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* LangGraph Trace Drawer */}
       {traceOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[1px]">
-          <div className="flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-blue-600" />
-                <div>
+        <div
+          onClick={() => {
+            setTraceOpen(false);
+            setTraceRunning(false);
+          }}
+          className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="LangGraph 决策主图执行追踪"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <Activity className="h-4 w-4 shrink-0 text-blue-600" />
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900">
                     LangGraph 决策主图执行追踪（Trace）
                   </h3>
@@ -1599,7 +1632,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                   setTraceOpen(false);
                   setTraceRunning(false);
                 }}
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="关闭执行追踪"
+                className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1611,8 +1645,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                 return (
                   <div
                     key={step.id}
-                    className={`rounded-lg border p-3.5 ${
-                      isWarn ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-white'
+                    className={`rounded-xl p-4 ${
+                      isWarn ? 'bg-amber-50/50 ring-1 ring-amber-200/70' : 'surface-panel'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1698,11 +1732,20 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* HITL Checkpoint Interrupt Modal */}
       {hitlOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-600" />
+        <div
+          onClick={() => setHitlOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="LangGraph HITL 中断澄清"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Zap className="h-4 w-4 shrink-0 text-amber-600" />
                 <h3 className="text-sm font-bold text-slate-900">
                   LangGraph HITL 中断澄清（Checkpoint 挂起）
                 </h3>
@@ -1710,7 +1753,8 @@ export const TalentEvalWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setHitlOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭澄清窗口"
+                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1759,19 +1803,20 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setHitlOpen(false)}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary w-full text-xs sm:w-auto"
               >
                 取消
               </button>
               <button
                 type="button"
                 disabled={hitlResuming}
+                aria-busy={hitlResuming}
                 onClick={handleConfirmHitl}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{hitlResuming ? 'Checkpoint 局部重跑中...' : '确认口径并恢复图执行'}</span>
@@ -1783,11 +1828,20 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* Inline HITL Null-Dimension Supplement Modal */}
       {nullModalTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-600" />
+        <div
+          onClick={() => setNullModalTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="HITL 补充证据与人工定级"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Zap className="h-4 w-4 shrink-0 text-amber-600" />
                 <h3 className="text-sm font-bold text-slate-900">
                   HITL 补充证据与人工定级（{nullModalTarget.candidateName} · {nullModalTarget.dimName}）
                 </h3>
@@ -1795,7 +1849,8 @@ export const TalentEvalWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setNullModalTarget(null)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭人工定级窗口"
+                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1873,18 +1928,18 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setNullModalTarget(null)}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary w-full text-xs sm:w-auto"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={handleConfirmNullSupplement}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="btn-primary w-full text-xs sm:w-auto"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>提交补充并局部重算</span>
@@ -1896,11 +1951,20 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* Close-Score Tie-Breaker HITL Modal */}
       {tieBreakerModalOpen && closeScorePair && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Scale className="h-4 w-4 text-amber-600" />
+        <div
+          onClick={() => setTieBreakerModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="HITL 候选人分差接近择优"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Scale className="h-4 w-4 shrink-0 text-amber-600" />
                 <h3 className="text-sm font-bold text-slate-900">
                   HITL 候选人分差接近择优（分差 {closeScorePair.diff} 分）
                 </h3>
@@ -1908,7 +1972,8 @@ export const TalentEvalWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTieBreakerModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭择优窗口"
+                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1968,18 +2033,18 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setTieBreakerModalOpen(false)}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary w-full text-xs sm:w-auto"
               >
                 暂不决定
               </button>
               <button
                 type="button"
                 onClick={handleConfirmTieBreaker}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="btn-primary w-full text-xs sm:w-auto"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>确认优先推荐此人</span>
@@ -1991,12 +2056,24 @@ export const TalentEvalWorkbench: React.FC = () => {
 
       {/* Auto-Triggered Ambiguous Query HITL Clarification Modal */}
       {queryHitlOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-xl border border-amber-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-amber-50/60 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-600" />
-                <div>
+        <div
+          onClick={() => {
+            setQueryHitlOpen(false);
+            setEvalStage('done');
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="模糊需求 HITL 中断澄清"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl border border-amber-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-amber-50/60 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Zap className="h-4 w-4 shrink-0 text-amber-600" />
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900">
                     检测到模糊需求 · 自动触发 LangGraph HITL 中断澄清
                   </h3>
@@ -2011,7 +2088,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                   setQueryHitlOpen(false);
                   setEvalStage('done');
                 }}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭澄清窗口"
+                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2096,21 +2174,21 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setQueryHitlOpen(false);
                   setEvalStage('done');
                 }}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary w-full text-xs sm:w-auto"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={handleConfirmQueryClarification}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="btn-primary w-full text-xs sm:w-auto"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>确认口径并恢复 Checkpoint 执行</span>
@@ -2171,7 +2249,7 @@ export const TalentEvalWorkbench: React.FC = () => {
           },
         ]}
         extraContent={
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+          <div className="surface-panel p-4 text-xs">
             <div className="font-bold text-slate-900">当前岗位参数化预筛与混合检索管道</div>
             <p className="mt-1 text-[11px] text-slate-500">
               字段白名单 + SQLAlchemy 参数化预筛（模型不直接拼写 SQL）→ Dense + BM25 双路 RRF(k=60) → Cross-Encoder 精排

@@ -33,6 +33,7 @@ import {
   ArchSpecDrawer,
   MobileTabCapsule,
 } from '../components/EnterpriseUi';
+import { useOverlay } from '../hooks/useOverlay';
 
 export const KoraChatWorkbench: React.FC = () => {
   const [mobileTab, setMobileTab] = useState<'chat' | 'docs' | 'trace'>('chat');
@@ -44,6 +45,8 @@ export const KoraChatWorkbench: React.FC = () => {
   // Auto-scroll chat container ref & mount tracker
   const chatContainerRef = useRef<HTMLDivElement | null>(null);
   const isFirstRenderRef = useRef<boolean>(true);
+  const scrollFrameRef = useRef<number | null>(null);
+  const messageIdRef = useRef(0);
 
   // Right panel state & collapsible sections
   const [rightTab, setRightTab] = useState<'evidence' | 'memory'>('evidence');
@@ -71,6 +74,8 @@ export const KoraChatWorkbench: React.FC = () => {
   const [newDocType, setNewDocType] = useState<'PDF' | 'URL'>('PDF');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  useOverlay(docModalOpen, () => setDocModalOpen(false));
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg((curr) => (curr === msg ? null : curr)), 3200);
@@ -82,12 +87,18 @@ export const KoraChatWorkbench: React.FC = () => {
     if (!el) return;
     const smooth = !isFirstRenderRef.current;
     isFirstRenderRef.current = false;
-    requestAnimationFrame(() => {
+    if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+    scrollFrameRef.current = requestAnimationFrame(() => {
       el.scrollTo({
         top: el.scrollHeight,
         behavior: smooth ? 'smooth' : 'auto',
       });
+      scrollFrameRef.current = null;
     });
+    return () => {
+      if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+      scrollFrameRef.current = null;
+    };
   }, [messages.length]);
 
   const pinnedDoc = useMemo(
@@ -106,15 +117,16 @@ export const KoraChatWorkbench: React.FC = () => {
     if (!trimmed) return;
 
     const now = new Date().toTimeString().slice(0, 8);
+    const messageSequence = ++messageIdRef.current;
     const userMsg: KoraMessage = {
-      id: `u-${Date.now()}`,
+      id: `u-${Date.now()}-${messageSequence}`,
       role: 'user',
       content: trimmed,
       timestamp: now,
     };
 
     const replyData = simulateKoraReply(trimmed, pinnedDoc);
-    const assistantId = `a-${Date.now() + 1}`;
+    const assistantId = `a-${Date.now()}-${messageSequence}`;
     const assistantMsg: KoraMessage = {
       id: assistantId,
       role: 'assistant',
@@ -261,9 +273,9 @@ export const KoraChatWorkbench: React.FC = () => {
   const tokenUsagePct = Math.min(92, 22 + turnsSinceSummary * 5);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 pt-5 pb-10 sm:px-6">
       {toastMsg && (
-        <div className="fixed right-5 bottom-5 z-50 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+        <div className="fixed right-4 bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl sm:right-6 sm:bottom-6 sm:left-auto">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>{toastMsg}</span>
         </div>
@@ -281,23 +293,29 @@ export const KoraChatWorkbench: React.FC = () => {
       />
 
       {/* Clean Enterprise Service Header */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <section className="surface-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white">
-              <MessageSquare className="h-3.5 w-3.5" />
-              <span>Kora 智能客服坐席台</span>
-            </span>
-            <span className="text-xs text-slate-600">
-              当前工单关联：<strong className="font-mono text-slate-900">{facts['订单号']}</strong>
-            </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>Kora 智能客服坐席台</span>
+              </span>
+              <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+                订单服务与知识文档协同应答
+              </h1>
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              当前工单关联：
+              <strong className="font-mono text-slate-800">{facts['订单号']}</strong>
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setDocModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
             >
               <FileUp className="h-3.5 w-3.5 text-emerald-600" />
               <span>+ 导入知识文档</span>
@@ -306,7 +324,7 @@ export const KoraChatWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={handleArchiveSummary}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50"
             >
               <BrainCircuit className="h-3.5 w-3.5 text-blue-600" />
               <span>生成会话摘要</span>
@@ -315,7 +333,7 @@ export const KoraChatWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={handleNewSession}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-full bg-white px-3.5 py-2 text-xs font-medium text-slate-600 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>新建会话</span>
@@ -327,14 +345,14 @@ export const KoraChatWorkbench: React.FC = () => {
       </section>
 
       {/* Main 3-Column Enterprise Workbench (Single-Page Scrollable Chat + Tabbed Side Panels) */}
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Knowledge Document Pool */}
         <aside
           className={`min-w-0 space-y-4 lg:col-span-3 ${
             mobileTab === 'docs' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                 <BookMarked className="h-4 w-4 text-blue-600" />
@@ -352,10 +370,10 @@ export const KoraChatWorkbench: React.FC = () => {
                 return (
                   <div
                     key={doc.id}
-                    className={`rounded-lg border p-3 text-xs transition-colors ${
+                    className={`rounded-xl p-3.5 text-xs transition-colors ${
                       isPinned
-                        ? 'border-blue-500 bg-blue-50/40 ring-1 ring-blue-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'bg-blue-50/60 ring-1 ring-blue-400/60'
+                        : 'bg-slate-50/60 hover:bg-slate-100/70'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -406,11 +424,11 @@ export const KoraChatWorkbench: React.FC = () => {
 
         {/* Center: Primary Single-Page Auto-Scrolling Chat Stream */}
         <section
-          className={`min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-5 ${
+          className={`min-w-0 flex-col surface-card overflow-hidden lg:col-span-5 ${
             mobileTab === 'chat' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 px-4 py-3.5">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span className="text-sm font-bold text-slate-900">客户服务对话窗口</span>
@@ -428,7 +446,7 @@ export const KoraChatWorkbench: React.FC = () => {
           {/* Chat Thread with Ref Auto-Scroll */}
           <div
             ref={chatContainerRef}
-            className="h-[460px] space-y-3.5 overflow-y-auto p-4 sm:h-[520px]"
+            className="h-[460px] space-y-4 overflow-y-auto px-4 py-5 sm:h-[520px]"
           >
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
@@ -452,13 +470,13 @@ export const KoraChatWorkbench: React.FC = () => {
                         setActiveEvidenceIdx(msg.evidences?.[0]?.index ?? null);
                       }
                     }}
-                    className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                    className={`max-w-[88%] rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
                       isUser
                         ? 'bg-slate-900 text-white'
-                        : `cursor-pointer border transition-all ${
+                        : `cursor-pointer transition-all ${
                             isSelected
-                              ? 'border-blue-300 bg-blue-50/25 ring-1 ring-blue-100'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                              ? 'bg-blue-50/70 ring-1 ring-blue-300'
+                              : 'bg-slate-50/70 hover:bg-slate-100/70'
                           }`
                     }`}
                   >
@@ -507,14 +525,14 @@ export const KoraChatWorkbench: React.FC = () => {
           </div>
 
           {/* Quick Service Prompts + Input */}
-          <div className="border-t border-slate-200 bg-slate-50/70 p-3.5">
-            <div className="mb-2.5 flex flex-wrap gap-1.5">
+          <div className="border-t border-slate-200/70 bg-slate-50/60 p-3.5 sm:p-4">
+            <div className="mb-3 flex flex-wrap gap-1.5">
               {KORA_QUICK_PROMPTS.map((qp) => (
                 <button
                   key={qp.id}
                   type="button"
                   onClick={() => sendMessage(qp.prompt)}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-medium text-slate-700 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-blue-50 hover:text-blue-700"
                 >
                   <span>{qp.label}</span>
                 </button>
@@ -533,12 +551,9 @@ export const KoraChatWorkbench: React.FC = () => {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="输入客户咨询内容（如：退货运费谁承担 / 修改订单收货地址）..."
-                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
+                className="field-input min-w-0 flex-1 px-3.5 py-2.5 text-sm"
               />
-              <button
-                type="submit"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-              >
+              <button type="submit" className="btn-primary shrink-0 text-xs">
                 <Send className="h-3.5 w-3.5" />
                 <span>发送</span>
               </button>
@@ -552,15 +567,15 @@ export const KoraChatWorkbench: React.FC = () => {
             mobileTab === 'trace' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="rounded-xl border border-slate-200 bg-white shadow-xs lg:sticky lg:top-[72px]">
-            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 lg:hidden">
+          <div className="surface-card overflow-hidden lg:sticky lg:top-[calc(var(--nav-h,108px)+16px)]">
+            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5 lg:hidden">
               <button
                 type="button"
                 onClick={() => {
                   setMobileTab('chat');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回对话</span>
@@ -568,14 +583,14 @@ export const KoraChatWorkbench: React.FC = () => {
               <span className="text-[11px] text-slate-500">引用依据与会话信息</span>
             </div>
 
-            <div className="flex border-b border-slate-200 px-3 pt-2">
+            <div className="flex gap-1 p-2">
               <button
                 type="button"
                 onClick={() => setRightTab('evidence')}
-                className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
                   rightTab === 'evidence'
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-800'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -584,10 +599,10 @@ export const KoraChatWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRightTab('memory')}
-                className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
                   rightTab === 'memory'
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-800'
                 }`}
               >
                 <BrainCircuit className="h-3.5 w-3.5" />
@@ -606,10 +621,10 @@ export const KoraChatWorkbench: React.FC = () => {
                           <div
                             key={ev.index}
                             onClick={() => setActiveEvidenceIdx(ev.index)}
-                            className={`cursor-pointer rounded-lg border p-3 transition-all ${
+                            className={`cursor-pointer rounded-xl p-3.5 transition-all ${
                               active
-                                ? 'border-blue-500 bg-blue-50/40 ring-1 ring-blue-200'
-                                : 'border-slate-200 bg-white hover:border-slate-300'
+                                ? 'bg-blue-50/60 ring-1 ring-blue-300'
+                                : 'bg-slate-50/60 hover:bg-slate-100/70'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -639,7 +654,7 @@ export const KoraChatWorkbench: React.FC = () => {
 
                     {/* Collapsible Secondary Retrieval Detail */}
                     {selectedAssistantMsg.rewrittenQuery && (
-                      <div className="rounded-lg border border-slate-200 bg-slate-50/70">
+                      <div className="surface-panel">
                         <button
                           type="button"
                           onClick={() => setShowRewriteDetail((v) => !v)}
@@ -669,7 +684,7 @@ export const KoraChatWorkbench: React.FC = () => {
             ) : (
               <div className="space-y-3.5 p-4 text-xs">
                 {/* Primary: Customer Entities */}
-                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                <div className="surface-panel p-3.5">
                   <div className="font-semibold text-slate-900">当前会话识别要素</div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {Object.entries(facts).map(([k, v]) => (
@@ -685,7 +700,7 @@ export const KoraChatWorkbench: React.FC = () => {
                 </div>
 
                 {/* Secondary: Conversation Summary */}
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="rounded-xl bg-white p-3.5 ring-1 ring-slate-200/70">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-slate-900">会话诉求摘要</span>
                     <span className="font-mono text-[10px] text-slate-400">v{summaryVersion}</span>
@@ -696,7 +711,7 @@ export const KoraChatWorkbench: React.FC = () => {
                 </div>
 
                 {/* Collapsible Tertiary Technical State */}
-                <div className="rounded-lg border border-slate-200 bg-slate-50/60">
+                <div className="surface-panel">
                   <button
                     type="button"
                     onClick={() => setShowContextBudget((v) => !v)}
@@ -766,17 +781,27 @@ export const KoraChatWorkbench: React.FC = () => {
 
       {/* Document Import & Fingerprint Deduplication Modal */}
       {docModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Link2 className="h-4 w-4 text-blue-600" />
+        <div
+          onClick={() => setDocModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="导入业务知识文档"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Link2 className="h-4 w-4 shrink-0 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">导入业务知识文档</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDocModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭导入窗口"
+                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -804,8 +829,11 @@ export const KoraChatWorkbench: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">文档名称或链接</label>
+                <label htmlFor="kora-doc-title" className="mb-1 block font-semibold text-slate-700">
+                  文档名称或链接
+                </label>
                 <input
+                  id="kora-doc-title"
                   type="text"
                   value={newDocTitle}
                   onChange={(e) => setNewDocTitle(e.target.value)}
@@ -829,18 +857,18 @@ export const KoraChatWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setDocModalOpen(false)}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 sm:w-auto"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={() => handleIngestDoc(false)}
-                className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="w-full rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] sm:w-auto"
               >
                 解析并上架
               </button>

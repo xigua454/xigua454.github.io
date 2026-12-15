@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -44,6 +44,7 @@ import {
   PipelineStepStrip,
   type PipelineRunStatus,
 } from '../components/EnterpriseUi';
+import { useOverlay } from '../hooks/useOverlay';
 
 const PIE_COLORS = ['#2563EB', '#0EA5E9', '#10B981', '#F59E0B', '#6366F1'];
 
@@ -172,6 +173,8 @@ function renderFormattedText(text: string): React.ReactNode {
 }
 
 export const OpsQueryWorkbench: React.FC = () => {
+  const pipelineRunId = useRef(0);
+  useEffect(() => () => { pipelineRunId.current += 1; }, []);
   // Dual-view architecture: Default to 'dashboard' (Observability Overview), second primary view is 'query'
   const [viewMode, setViewMode] = useState<'dashboard' | 'query'>('dashboard');
   const [mobileTab, setMobileTab] = useState<'dashboard' | 'query' | 'schema'>('dashboard');
@@ -181,6 +184,16 @@ export const OpsQueryWorkbench: React.FC = () => {
     () => OPS_ROLES.find((r) => r.id === roleId) ?? OPS_ROLES[0],
     [roleId],
   );
+
+  const handleRoleSelect = (nextRoleId: OpsRoleId) => {
+    if (nextRoleId === roleId) return;
+    pipelineRunId.current += 1;
+    setRoleId(nextRoleId);
+    setPipelineStatus('done');
+    setPipelineStepIdx(3);
+    setAlertModal((prev) => ({ ...prev, open: false }));
+    setSuccessModalResult(null);
+  };
 
   // Query state & live 4-step pipeline observability
   const [questionHistory, setQuestionHistory] = useState<string[]>([QUICK_EXAMPLES[0]]);
@@ -221,6 +234,9 @@ export const OpsQueryWorkbench: React.FC = () => {
   const [dbTab, setDbTab] = useState<'incident_records' | 'idc_devices' | 'ops_work_orders'>(
     'incident_records',
   );
+
+  useOverlay(dbModalOpen, () => setDbModalOpen(false));
+  useOverlay(ragModalOpen, () => setRagModalOpen(false));
 
   const switchPrimaryView = (next: 'dashboard' | 'query') => {
     setViewMode(next);
@@ -417,6 +433,7 @@ export const OpsQueryWorkbench: React.FC = () => {
   const runQueryWithPipeline = (rawText: string) => {
     const q = rawText.trim();
     if (!q || pipelineStatus === 'running') return;
+    const runId = ++pipelineRunId.current;
 
     switchPrimaryView('query');
     setInputValue(q);
@@ -426,6 +443,7 @@ export const OpsQueryWorkbench: React.FC = () => {
 
     // Step 1 -> Step 2: Schema & Metric Recall check
     setTimeout(() => {
+      if (pipelineRunId.current !== runId) return;
       if (isUnrecognizedOpsQuery(q)) {
         setPipelineStatus('error');
         setPipelineStepIdx(1);
@@ -446,6 +464,7 @@ export const OpsQueryWorkbench: React.FC = () => {
 
       // Step 2 -> Step 3: RBAC Row-Level Security check
       setTimeout(() => {
+        if (pipelineRunId.current !== runId) return;
         const mentionedRegion = detectOpsRegionMention(q);
         if (
           currentRole.idcFilter &&
@@ -471,10 +490,12 @@ export const OpsQueryWorkbench: React.FC = () => {
 
         // Step 3 -> Step 4: Execute SQL & Render Feedback Modal
         setTimeout(() => {
+          if (pipelineRunId.current !== runId) return;
           setPipelineStepIdx(3);
           const result = executeOpsQuery(q, currentRole);
 
           setTimeout(() => {
+            if (pipelineRunId.current !== runId) return;
             if (result.rows.length === 0) {
               setPipelineStatus('error');
               setPipelineNote('SQL 执行完成 · 命中 0 条记录');
@@ -508,6 +529,7 @@ export const OpsQueryWorkbench: React.FC = () => {
   };
 
   const handleResetHistory = () => {
+    pipelineRunId.current += 1;
     setQuestionHistory([QUICK_EXAMPLES[0]]);
     setSelectedTurnIdx(0);
     setInputValue('');
@@ -530,15 +552,15 @@ export const OpsQueryWorkbench: React.FC = () => {
       />
 
       {/* Top Enterprise Control Bar: View Switcher + RBAC Role + Dictionary/Arch Triggers */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <section className="surface-card p-4 sm:p-5">
         <div className="flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             {/* Desktop Primary Dual-View Switcher */}
-            <div className="hidden items-center rounded-lg border border-slate-200 bg-slate-100/80 p-1 lg:inline-flex">
+            <div className="hidden items-center rounded-full bg-slate-100/90 p-1 lg:inline-flex">
               <button
                 type="button"
                 onClick={() => switchPrimaryView('dashboard')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   viewMode === 'dashboard'
                     ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -550,7 +572,7 @@ export const OpsQueryWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => switchPrimaryView('query')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   viewMode === 'query'
                     ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -561,13 +583,11 @@ export const OpsQueryWorkbench: React.FC = () => {
               </button>
             </div>
 
-            <div className="hidden h-5 w-px bg-slate-200 lg:block" />
-
             {/* RBAC Role Switcher */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
                 <Lock className="h-3.5 w-3.5 text-blue-600" />
-                <span>数据权限视角：</span>
+                <span>权限视角</span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {OPS_ROLES.map((r) => {
@@ -576,11 +596,11 @@ export const OpsQueryWorkbench: React.FC = () => {
                     <button
                       key={r.id}
                       type="button"
-                      onClick={() => setRoleId(r.id)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      onClick={() => handleRoleSelect(r.id)}
+                      className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                         active
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200/70'
                       }`}
                     >
                       {r.label}
@@ -595,7 +615,7 @@ export const OpsQueryWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={() => setDbModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="btn-secondary min-h-[38px] px-3 text-xs"
             >
               <Database className="h-3.5 w-3.5 text-emerald-600" />
               <span>运维明细表</span>
@@ -604,7 +624,7 @@ export const OpsQueryWorkbench: React.FC = () => {
             <button
               type="button"
               onClick={() => setRagModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="btn-secondary min-h-[38px] px-3 text-xs"
             >
               <BookOpen className="h-3.5 w-3.5 text-blue-600" />
               <span>指标口径库</span>
@@ -619,7 +639,7 @@ export const OpsQueryWorkbench: React.FC = () => {
           VIEW 1: OBSERVABILITY DASHBOARD (DEFAULT LANDING VIEW)
          ===================================================================== */}
       <div
-        className={`mt-5 space-y-5 ${
+        className={`mt-6 space-y-6 ${
           mobileTab === 'dashboard'
             ? viewMode === 'dashboard'
               ? 'block'
@@ -630,30 +650,30 @@ export const OpsQueryWorkbench: React.FC = () => {
         }`}
       >
         {/* 4 Core KPI Cards */}
-        <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span>本月真实故障</span>
-              <span className="rounded bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-700">
+              <span className="rounded-full bg-rose-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-700">
                 P1 级 {dashboardData.p1Count} 起
               </span>
             </div>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
                 {dashboardData.totalIncidents}
               </span>
               <span className="text-xs text-slate-500">起</span>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-2 text-[11px] text-slate-500">
               已剔除演练单 · 上月同期 {dashboardData.lastMonthCount} 起
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span>核心设备在线率</span>
               <span
-                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                   dashboardData.onlineRate >= 90
                     ? 'bg-emerald-50 text-emerald-700'
                     : 'bg-amber-50 text-amber-700'
@@ -662,21 +682,21 @@ export const OpsQueryWorkbench: React.FC = () => {
                 {dashboardData.onlineRate >= 90 ? 'SLA 达标' : '存在离线'}
               </span>
             </div>
-            <div className="mt-2 flex items-baseline gap-1">
-              <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-2.5 flex items-baseline gap-1">
+              <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
                 {dashboardData.onlineRate}%
               </span>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-2 text-[11px] text-slate-500">
               在线 {dashboardData.onlineDevices} / 有效资产 {dashboardData.totalValidDevices} 台
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span>平均响应时长 (MTTA)</span>
               <span
-                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                   dashboardData.mttaDeltaPct <= 0
                     ? 'bg-emerald-50 text-emerald-700'
                     : 'bg-rose-50 text-rose-700'
@@ -687,52 +707,50 @@ export const OpsQueryWorkbench: React.FC = () => {
                   : `环比 +${dashboardData.mttaDeltaPct}%`}
               </span>
             </div>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
                 {dashboardData.avgMtta}
               </span>
               <span className="text-xs text-slate-500">分钟</span>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-2 text-[11px] text-slate-500">
               接单响应均值 · 视角：{currentRole.label}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span>未闭环运维工单</span>
-              <span className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
                 缺 RCA {dashboardData.pendingRcaCount} 单
               </span>
             </div>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-2.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
                 {dashboardData.unclosedCount}
               </span>
               <span className="text-xs text-slate-500">单</span>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-2 text-[11px] text-slate-500">
               含处理中及已修复未验收工单
             </p>
           </div>
         </section>
 
         {/* Charts Row: IDC Health Matrix + Distribution / MTTA Trend */}
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
-            <div className="mb-3.5 flex items-center justify-between">
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="surface-card p-5 sm:p-6 lg:col-span-7">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  各机房运行健康度与工单负载监控
-                </h2>
-                <p className="text-[11px] text-slate-500">
+                <h2 className="heading-section">各机房运行健康度与工单负载监控</h2>
+                <p className="text-meta mt-0.5">
                   按当前登录角色行级权限（{currentRole.sqlPredicate}）实时聚合
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => switchPrimaryView('query')}
-                className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
               >
                 <span>进入 AI 问数面板</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -744,10 +762,7 @@ export const OpsQueryWorkbench: React.FC = () => {
                 const healthy = row.onlineRate >= 90 && row.unclosedWo <= 1;
                 const critical = row.onlineRate < 80 || row.p1Count >= 2;
                 return (
-                  <div
-                    key={row.idcName}
-                    className="rounded-lg border border-slate-200/90 bg-slate-50/50 p-3"
-                  >
+                  <div key={row.idcName} className="surface-panel p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2">
                         <span
@@ -808,12 +823,12 @@ export const OpsQueryWorkbench: React.FC = () => {
             </div>
           </div>
 
-          <div className="space-y-4 lg:col-span-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="space-y-5 lg:col-span-5">
+            <div className="surface-card p-5">
               <OpsPieChart rows={dashboardData.pieRows} title="本月各机房真实故障占比" />
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="surface-card p-5">
               <div className="mb-2.5 flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-900">本月 vs 上月机房响应 MTTA（分钟）</span>
                 <span className="text-[11px] text-slate-400">越短越优</span>
@@ -860,7 +875,7 @@ export const OpsQueryWorkbench: React.FC = () => {
         </section>
 
         {/* Active Anomaly Alerts -> Click to Drill Down into Query Panel */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="surface-card p-5 sm:p-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -912,7 +927,7 @@ export const OpsQueryWorkbench: React.FC = () => {
           VIEW 2: AI QUERY PANEL + SCHEMA DICTIONARY
          ===================================================================== */}
       <div
-        className={`mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 ${
+        className={`mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 ${
           viewMode === 'query' || mobileTab === 'query' || mobileTab === 'schema'
             ? ''
             : 'hidden'
@@ -920,7 +935,7 @@ export const OpsQueryWorkbench: React.FC = () => {
       >
         {/* Left Column: RBAC Scope & Schema Linking Dictionary */}
         <aside
-          className={`min-w-0 space-y-4 lg:col-span-4 ${
+          className={`min-w-0 space-y-5 lg:col-span-4 ${
             mobileTab === 'schema'
               ? 'block'
               : viewMode === 'query'
@@ -928,25 +943,25 @@ export const OpsQueryWorkbench: React.FC = () => {
                 : 'hidden'
           }`}
         >
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />
                 <span>当前账号行级权限契约</span>
               </div>
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
                 {currentRole.label}
               </span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
               {currentRole.description}
             </p>
-            <div className="mt-2.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-700">
+            <div className="surface-panel mt-3 px-3 py-2 font-mono text-[11px] text-slate-700">
               WHERE {currentRole.sqlPredicate}
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="surface-card p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                 <Table2 className="h-4 w-4 text-blue-600" />
@@ -1005,7 +1020,7 @@ export const OpsQueryWorkbench: React.FC = () => {
 
         {/* Right Column: Unified Single Query Box + Live Step Strip + Results Feed */}
         <section
-          className={`min-w-0 space-y-4 lg:col-span-8 ${
+          className={`min-w-0 space-y-5 lg:col-span-8 ${
             mobileTab === 'query'
               ? 'block'
               : viewMode === 'query' && mobileTab !== 'schema'
@@ -1014,7 +1029,7 @@ export const OpsQueryWorkbench: React.FC = () => {
           }`}
         >
           {/* Unified Single Input Card + 4 Quick Examples + Live 4-Step Pipeline Strip */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="surface-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Terminal className="h-4 w-4 text-blue-600" />
@@ -1053,12 +1068,13 @@ export const OpsQueryWorkbench: React.FC = () => {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="输入机房故障、设备在线率、MTTA 环比或工单闭环查询指令..."
-                className="flex-1 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                className="field-input min-w-0 flex-1 px-4 text-xs"
               />
               <button
                 type="submit"
                 disabled={pipelineStatus === 'running'}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-60"
+                aria-busy={pipelineStatus === 'running'}
+                className="btn-primary shrink-0 px-5 text-xs"
               >
                 {pipelineStatus === 'running' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1113,10 +1129,10 @@ export const OpsQueryWorkbench: React.FC = () => {
                 <article
                   key={`${idx}-${turn.question}`}
                   onClick={() => setSelectedTurnIdx(idx)}
-                  className={`rounded-xl border bg-white p-5 shadow-xs transition-all ${
+                  className={`surface-card p-5 sm:p-6 transition-all ${
                     selectedTurnIdx === idx
-                      ? 'border-blue-300 ring-1 ring-blue-100'
-                      : 'border-slate-200 hover:border-slate-300'
+                      ? 'ring-2 ring-blue-500/20'
+                      : 'hover:border-slate-300'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
@@ -1464,23 +1480,33 @@ export const OpsQueryWorkbench: React.FC = () => {
 
       {/* OPS_DB Raw Data Inspector Modal */}
       {dbModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-          <div className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-emerald-600" />
+        <div
+          onClick={() => setDbModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="运维业务数据表预览"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Database className="h-4 w-4 shrink-0 text-emerald-600" />
                 <h3 className="text-sm font-bold text-slate-900">运维业务数据表预览</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDbModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭数据表预览"
+                className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex border-b border-slate-200 px-5 pt-2">
+            <div className="flex overflow-x-auto border-b border-slate-200 px-5 pt-2">
               {(['incident_records', 'idc_devices', 'ops_work_orders'] as const).map((t) => (
                 <button
                   key={t}
@@ -1587,17 +1613,27 @@ export const OpsQueryWorkbench: React.FC = () => {
 
       {/* Metric Knowledge Base Modal */}
       {ragModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-blue-600" />
+        <div
+          onClick={() => setRagModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="运维标准指标口径字典"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <BookOpen className="h-4 w-4 shrink-0 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">运维标准指标口径字典</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setRagModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="关闭指标口径字典"
+                className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>

@@ -31,7 +31,11 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+    <div className="app-canvas relative isolate min-h-screen text-[#0B1220]">
+      <div
+        aria-hidden="true"
+        className="canvas-glow pointer-events-none fixed inset-x-0 top-0 -z-10 h-[460px]"
+      />
       <Navbar currentRoute={route} onNavigate={navigate} />
 
       {route === '/' && <PortfolioHome onNavigate={navigate} />}
@@ -39,7 +43,7 @@ export const App: React.FC = () => {
       {route === '/ops-query' && <OpsQueryWorkbench />}
       {route === '/kora-chat' && <KoraChatWorkbench />}
 
-      <footer className="mt-12 border-t border-slate-200 bg-white/70 py-5 text-center text-xs text-slate-500">
+      <footer className="mt-16 border-t border-slate-200/70 bg-white/60 py-6 text-center text-xs text-slate-500">
         xigua454 · 企业级 AI Agent 与可信 RAG 业务工作台
       </footer>
     </div>

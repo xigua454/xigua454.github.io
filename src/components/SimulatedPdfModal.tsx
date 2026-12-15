@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import type { CandidateProfile } from '../data/talentEvalData';
+import { useOverlay } from '../hooks/useOverlay';
 
 interface SimulatedPdfModalProps {
   open: boolean;
@@ -17,25 +18,36 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
   onSelectChunk,
   onClose,
 }) => {
+  useOverlay(open && candidate !== null, onClose);
+
   if (!open || !candidate) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xl">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${candidate.name} 简历原件预览`}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xl"
+      >
         {/* PDF Viewer Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-5 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-50 text-blue-600">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-600">
               <FileText className="h-4 w-4" />
             </span>
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-900">
                 <span>{candidate.name} · 简历原件预览</span>
                 <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
                   {candidate.resumeDoc.docVersion}
                 </span>
               </div>
-              <div className="font-mono text-[10px] text-slate-500">
+              <div className="truncate font-mono text-[10px] text-slate-500">
                 {candidate.resumeDoc.minioKey} · {candidate.resumeDoc.parsedBy}
               </div>
             </div>
@@ -44,7 +56,7 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
             aria-label="关闭原件预览"
           >
             <X className="h-4 w-4" />
@@ -105,7 +117,16 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
                   return (
                     <div
                       key={chunk.chunkId}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isFocused}
                       onClick={() => onSelectChunk(chunk.chunkId)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectChunk(chunk.chunkId);
+                        }
+                      }}
                       className={`cursor-pointer rounded-lg border p-3.5 transition-all ${
                         isFocused
                           ? isConflict
