@@ -142,11 +142,11 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
               本站将简历中的三大核心项目重构为<strong className="font-semibold text-slate-800">可实际点击操作的前端工作台</strong>，
               无需后端 API 与密钥即可直观验证检索链路、LangGraph 状态流转、证据溯源与权限隔离设计。
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate('/talent-eval')}
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700 sm:w-auto"
               >
                 <span>立即体验：智聘人才决策系统</span>
                 <ArrowRight className="h-4 w-4" />
@@ -155,7 +155,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                 href="https://github.com/xigua454"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
               >
                 <GitBranch className="h-4 w-4 text-slate-500" />
                 <span>访问 GitHub 主页</span>
@@ -168,15 +168,15 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
             {HIGHLIGHT_METRICS.map((m) => (
               <div
                 key={m.label}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3"
+                className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3.5"
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                <div className="flex flex-col gap-1 lg:flex-row lg:items-baseline lg:justify-between">
+                  <span className="whitespace-nowrap font-mono text-[clamp(1.125rem,4.2vw,1.3rem)] font-bold tracking-tight text-slate-900 tabular-nums">
                     {m.value}
                   </span>
                   <span className="text-xs font-medium text-blue-700">{m.label}</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{m.detail}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{m.detail}</p>
               </div>
             ))}
           </div>
@@ -259,7 +259,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={() => onNavigate(proj.route)}
-                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                         isLive
                           ? 'bg-blue-600 text-white hover:bg-blue-700'
                           : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -272,7 +272,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                       href={proj.githubUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
                       title="仓库说明与架构文档"
                     >
                       <span>Repo</span>

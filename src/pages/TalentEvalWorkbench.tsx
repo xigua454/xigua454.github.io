@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
   ClipboardCopy,
@@ -82,6 +84,9 @@ export const TalentEvalWorkbench: React.FC = () => {
     () => JOB_DESCRIPTIONS.find((j) => j.id === selectedJdId) ?? JOB_DESCRIPTIONS[0],
     [selectedJdId],
   );
+
+  // Mobile 3-Tab state (default to candidate list on mobile first screen)
+  const [mobileTab, setMobileTab] = useState<'config' | 'list' | 'report'>('list');
 
   // Natural language HR query & live LangGraph execution flow
   const [hrQueryInput, setHrQueryInput] = useState<string>(
@@ -603,8 +608,44 @@ export const TalentEvalWorkbench: React.FC = () => {
         </div>
       )}
 
+      {/* Mobile Sticky 3-Tab Capsule Bar */}
+      <div className="sticky top-[92px] z-30 -mx-4 mb-3 border-b border-slate-200/80 bg-[#F8FAFC]/95 px-4 py-2 backdrop-blur-sm lg:hidden">
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+          {(
+            [
+              { id: 'config', label: '条件与权重' },
+              { id: 'list', label: `候选人列表 (${displayedCandidates.length})` },
+              { id: 'report', label: '评估报告' },
+            ] as const
+          ).map((t) => {
+            const active = mobileTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setMobileTab(t.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Step 1-2: Natural Language HR Search & Live LangGraph Pipeline Strip */}
-      <section className="mb-4 rounded-xl border border-blue-200 bg-white p-4 shadow-xs">
+      <section
+        className={`mb-4 rounded-xl border border-blue-200 bg-white p-4 shadow-xs ${
+          mobileTab === 'list' ? 'block' : 'hidden lg:block'
+        }`}
+      >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
@@ -727,7 +768,11 @@ export const TalentEvalWorkbench: React.FC = () => {
       </section>
 
       {/* Top Control Strip */}
-      <section className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <section
+        className={`relative rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+          mobileTab === 'config' ? 'block' : 'hidden lg:block'
+        }`}
+      >
         <div className="flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -898,7 +943,11 @@ export const TalentEvalWorkbench: React.FC = () => {
       {/* Main 3-Column Enterprise Workbench */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left Column: Dynamic Dimensions & Benchmarks */}
-        <aside className="space-y-4 lg:col-span-3">
+        <aside
+          className={`space-y-4 lg:col-span-3 ${
+            mobileTab === 'config' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -994,9 +1043,17 @@ export const TalentEvalWorkbench: React.FC = () => {
         </aside>
 
         {/* Center Column: Candidate Ranking & Deep-Dive Report */}
-        <section className="space-y-4 lg:col-span-5">
+        <section
+          className={`min-w-0 space-y-4 lg:col-span-5 ${
+            mobileTab === 'list' || mobileTab === 'report' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           {/* Candidate List */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div
+            className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+              mobileTab === 'list' ? 'block' : 'hidden lg:block'
+            }`}
+          >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">
                 通过预筛候选人（{displayedCandidates.length} / {candidates.length}）
@@ -1088,6 +1145,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                     onClick={() => {
                       setSelectedCandId(candidate.id);
                       setActiveChunkId(null);
+                      setMobileTab('report');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className={`w-full rounded-lg border p-3 text-left transition-all ${
                       isSelected
@@ -1156,6 +1215,10 @@ export const TalentEvalWorkbench: React.FC = () => {
                       ) : (
                         <span className="text-emerald-700">全维度已取证</span>
                       )}
+                      <span className="inline-flex items-center gap-1 font-semibold text-blue-600 lg:hidden">
+                        <span>查看报告</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </span>
                     </div>
                   </button>
                 );
@@ -1166,7 +1229,25 @@ export const TalentEvalWorkbench: React.FC = () => {
 
           {/* Selected Candidate Deep-Dive */}
           {selectedRow && selectedCandidate ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div
+            className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
+              mobileTab === 'report' ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 lg:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileTab('list');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>返回列表</span>
+              </button>
+              <span className="font-mono text-[11px] text-slate-500">可回溯评估报告</span>
+            </div>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
               <div>
                 <div className="flex items-center gap-2">
@@ -1341,7 +1422,11 @@ export const TalentEvalWorkbench: React.FC = () => {
         </section>
 
         {/* Right Column: Evidence PDF Viewer & MCP Audit Log */}
-        <aside className="min-w-0 lg:col-span-4">
+        <aside
+          className={`min-w-0 lg:col-span-4 ${
+            mobileTab === 'report' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <div className="rounded-xl border border-slate-200 bg-white shadow-xs lg:sticky lg:top-[72px]">
             {/* Tabs */}
             <div className="flex border-b border-slate-200 px-3 pt-2">
