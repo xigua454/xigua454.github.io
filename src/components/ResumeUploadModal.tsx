@@ -253,23 +253,23 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
       onClick={() => {
         if (!ingesting) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2329]/30 p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="导入候选人简历与解析入库"
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg border border-[#E5E6EB] bg-white"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E5E6EB] px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2">
-            <FileUp className="h-4 w-4 shrink-0 text-blue-600" />
+            <FileUp className="h-4 w-4 shrink-0 text-[var(--accent)]" />
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-semibold text-[#1F2329]">
                 导入候选人简历与解析入库
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#646A73]">
                 支持上传 PDF / TXT / MD 简历文件，自动完成去重归档、结构化切块与向量索引
               </p>
             </div>
@@ -279,7 +279,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
             onClick={onClose}
             disabled={ingesting}
             aria-label="关闭导入窗口"
-            className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="shrink-0 rounded p-1 text-[#8F959E] transition-colors hover:bg-[#F5F6F8] hover:text-[#4E5358] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -288,7 +288,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
         <div className="space-y-4 p-5 text-xs">
           {/* File Dropzone + Quick Preset */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-3.5 py-2 font-medium text-blue-700 hover:bg-blue-50">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[var(--accent-line)] bg-[var(--accent-tint)] px-3.5 py-2 font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)]">
               <Upload className="h-4 w-4" />
               <span>{fileName ? `已选择：${fileName}` : '选择本地简历文件 (.pdf / .txt / .md)'}</span>
               <input
@@ -302,9 +302,9 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
             <button
               type="button"
               onClick={applySamplePreset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E6EB] bg-[#F7F8FA] px-3 py-2 font-medium text-[#4E5358] hover:bg-[#F5F6F8]"
             >
-              <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span>载入标准简历模板</span>
             </button>
           </div>
@@ -312,7 +312,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
           {/* Candidate Metadata */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="resume-cand-name" className="mb-1 block font-semibold text-slate-700">
+              <label htmlFor="resume-cand-name" className="mb-1 block font-semibold text-[#4E5358]">
                 候选人姓名
               </label>
               <input
@@ -320,18 +320,18 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-500"
+                className="w-full rounded-md border border-[#E5E6EB] px-2.5 py-1.5 text-xs text-[#1F2329] outline-none focus:border-[var(--accent)]"
               />
             </div>
             <div>
-              <label htmlFor="resume-cand-edu" className="mb-1 block font-semibold text-slate-700">
+              <label htmlFor="resume-cand-edu" className="mb-1 block font-semibold text-[#4E5358]">
                 最高学历
               </label>
               <select
                 id="resume-cand-edu"
                 value={education}
                 onChange={(e) => setEducation(e.target.value as EducationLevel)}
-                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-500"
+                className="w-full rounded-md border border-[#E5E6EB] bg-white px-2.5 py-1.5 text-xs text-[#1F2329] outline-none focus:border-[var(--accent)]"
               >
                 <option value="硕士">硕士</option>
                 <option value="本科">本科</option>
@@ -339,7 +339,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
               </select>
             </div>
             <div>
-              <label htmlFor="resume-cand-years" className="mb-1 block font-semibold text-slate-700">
+              <label htmlFor="resume-cand-years" className="mb-1 block font-semibold text-[#4E5358]">
                 工作年限（年）
               </label>
               <input
@@ -350,13 +350,13 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
                 max={20}
                 value={years}
                 onChange={(e) => setYears(Number(e.target.value))}
-                className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-500"
+                className="w-full rounded-md border border-[#E5E6EB] px-2.5 py-1.5 text-xs text-[#1F2329] outline-none focus:border-[var(--accent)]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="resume-cand-skills" className="mb-1 block font-semibold text-slate-700">
+            <label htmlFor="resume-cand-skills" className="mb-1 block font-semibold text-[#4E5358]">
               技能标签（逗号分隔，参与 SQL 白名单过滤）
             </label>
             <input
@@ -364,12 +364,12 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
               type="text"
               value={skillsText}
               onChange={(e) => setSkillsText(e.target.value)}
-              className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-800 outline-none focus:border-blue-500"
+              className="w-full rounded-md border border-[#E5E6EB] px-2.5 py-1.5 font-mono text-[11px] text-[#1F2329] outline-none focus:border-[var(--accent)]"
             />
           </div>
 
           <div>
-            <label htmlFor="resume-cand-raw" className="mb-1 block font-semibold text-slate-700">
+            <label htmlFor="resume-cand-raw" className="mb-1 block font-semibold text-[#4E5358]">
               简历核心正文（将按段落切分为可溯源 Chunk）
             </label>
             <textarea
@@ -377,7 +377,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
               rows={4}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
-              className="w-full rounded-md border border-slate-200 p-2.5 text-xs leading-relaxed text-slate-800 outline-none focus:border-blue-500"
+              className="w-full rounded-md border border-[#E5E6EB] p-2.5 text-xs leading-relaxed text-[#1F2329] outline-none focus:border-[var(--accent)]"
             />
           </div>
 
@@ -386,7 +386,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
             <div
               role="status"
               aria-live="polite"
-              className="space-y-2 rounded-lg border border-blue-200 bg-blue-50/50 p-3"
+              className="space-y-2 rounded-lg border border-[var(--accent-line)] bg-[var(--accent-tint)] p-3"
             >
               {INGESTION_STAGES.map((st, idx) => {
                 const done = idx < stageIndex;
@@ -396,19 +396,19 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
                     {done ? (
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                     ) : active ? (
-                      <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-blue-600" />
+                      <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[var(--accent)]" />
                     ) : (
-                      <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300" />
+                      <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C9CDD4]" />
                     )}
                     <div>
                       <div
                         className={`font-semibold ${
-                          done || active ? 'text-slate-900' : 'text-slate-400'
+                          done || active ? 'text-[#1F2329]' : 'text-[#8F959E]'
                         }`}
                       >
                         {st.label}
                       </div>
-                      <div className="text-[11px] text-slate-500">{st.detail}</div>
+                      <div className="text-[11px] text-[#646A73]">{st.detail}</div>
                     </div>
                   </div>
                 );
@@ -417,12 +417,12 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
           )}
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-[#E5E6EB] bg-[#F7F8FA] px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
             disabled={ingesting}
             onClick={onClose}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="w-full rounded-lg border border-[#E5E6EB] bg-white px-3.5 py-1.5 text-xs font-medium text-[#4E5358] transition-colors hover:bg-[#F5F6F8] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             取消
           </button>
@@ -431,7 +431,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
             disabled={ingesting || !name.trim()}
             aria-busy={ingesting}
             onClick={handleStartIngestion}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             <FileUp className="h-3.5 w-3.5" />
             <span>{ingesting ? '解析入库中...' : '解析并导入人才库'}</span>

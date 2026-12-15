@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Briefcase,
   Check,
   CheckCircle2,
   ClipboardCopy,
@@ -11,6 +12,7 @@ import {
   FileText,
   FileUp,
   Filter,
+  GraduationCap,
   Info,
   Loader2,
   Lock,
@@ -23,6 +25,8 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  UserCheck,
+  Users,
   X,
   Zap,
 } from 'lucide-react';
@@ -60,13 +64,13 @@ function badgeClass(badge: CandidateBadge): string {
     case '强推荐':
       return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200';
     case '重点复核':
-      return 'bg-blue-50 text-blue-700 ring-1 ring-blue-200';
+      return 'bg-[var(--accent-tint)] text-[var(--accent)] ring-1 ring-[var(--accent-line)]';
     case '证据不足(null)':
       return 'bg-amber-50 text-amber-700 ring-1 ring-amber-200';
     case '材料冲突(null)':
       return 'bg-rose-50 text-rose-700 ring-1 ring-rose-200';
     case '硬性不匹配':
-      return 'bg-slate-100 text-slate-600 ring-1 ring-slate-200';
+      return 'bg-[#F5F6F8] text-[#646A73] ring-1 ring-[#E5E6EB]';
   }
 }
 
@@ -79,7 +83,7 @@ function dimStatusMeta(status: DimensionStatus): { label: string; cls: string } 
     case 'conflict':
       return { label: '材料冲突 · 记 null', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
     case 'mismatch':
-      return { label: '经验不匹配', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+      return { label: '经验不匹配', cls: 'bg-[#F5F6F8] text-[#646A73] border-[#E5E6EB]' };
   }
 }
 
@@ -124,7 +128,7 @@ export const TalentEvalWorkbench: React.FC = () => {
 
   // Candidate selection & evidence focus
   const [selectedCandId, setSelectedCandId] = useState<string>(CANDIDATES[0].id);
-  const [rightTab, setRightTab] = useState<'evidence' | 'mcp'>('evidence');
+  const [rightTab, setRightTab] = useState<'report' | 'evidence' | 'mcp'>('report');
   const [activeChunkId, setActiveChunkId] = useState<string | null>(null);
   const [flashChunkId, setFlashChunkId] = useState<string | null>(null);
   const chunkRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -385,23 +389,33 @@ export const TalentEvalWorkbench: React.FC = () => {
 
   // Scroll & flash PDF chunk when clicking an evidence badge (open modal on mobile)
   const handleLocateEvidence = (chunkId: string) => {
+    setMobileTab('report');
     setRightTab('evidence');
     setActiveChunkId(chunkId);
     setFlashChunkId(chunkId);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setPdfPreviewOpen(true);
-      return;
     }
-    setTimeout(() => {
-      const el = chunkRefs.current[chunkId];
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 60);
-    setTimeout(() => {
-      setFlashChunkId((curr) => (curr === chunkId ? null : curr));
-    }, 2400);
   };
+
+  useEffect(() => {
+    if (!activeChunkId || rightTab !== 'evidence') return;
+    let frame = 0;
+    const timer = window.setTimeout(() => {
+      setFlashChunkId((curr) => (curr === activeChunkId ? null : curr));
+    }, 2400);
+
+    if (window.innerWidth >= 1024) {
+      frame = window.requestAnimationFrame(() => {
+        chunkRefs.current[activeChunkId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [activeChunkId, rightTab]);
 
   // Run LangGraph animated trace
   const runLangGraphTrace = () => {
@@ -637,10 +651,10 @@ export const TalentEvalWorkbench: React.FC = () => {
   }, [currentJd]);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-5 pb-10 sm:px-6">
+    <div className="mx-auto max-w-[1160px] px-4 pt-3 pb-8 sm:px-6">
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed right-4 bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl sm:right-6 sm:bottom-6 sm:left-auto">
+        <div className="fixed right-4 bottom-4 left-4 z-50 flex items-center gap-2 rounded-md bg-[#1F2329] px-4 py-3 text-xs font-medium text-white sm:right-6 sm:bottom-6 sm:left-auto">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>{toastMsg}</span>
         </div>
@@ -649,72 +663,60 @@ export const TalentEvalWorkbench: React.FC = () => {
       {/* Mobile Sticky 3-Tab Capsule Bar */}
       <MobileTabCapsule
         tabs={[
-          { id: 'config', label: '岗位与筛选' },
-          { id: 'list', label: `候选人榜 (${displayedCandidates.length})` },
-          { id: 'report', label: '评估报告' },
+          { id: 'config', label: '筛选与权重', icon: SlidersHorizontal },
+          { id: 'list', label: `候选人榜 (${displayedCandidates.length})`, icon: Users },
+          { id: 'report', label: '评估报告', icon: FileText },
         ]}
         activeTab={mobileTab}
         onSelect={setMobileTab}
       />
 
-      {/* Natural Language HR Search & Persistent Observability Strip */}
+      {/* Integrated Compact Top Bar: JD + natural language search + business actions */}
       <section
-        className={`mb-6 surface-card p-5 sm:p-6 ${
+        className={`rounded-lg border border-[#E5E6EB] bg-white px-4 py-3 ${
           mobileTab === 'list' ? 'block' : 'hidden lg:block'
         }`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
-                智能寻访
-              </span>
-              <h1 className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
-                按岗位需求自动匹配人才库并生成多维证据评估报告
-              </h1>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileTab('config')}
-              className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-slate-100/80 px-3 py-1 text-[11px] font-medium text-blue-700 lg:hidden"
-            >
-              当前岗位：{currentJd.title.split('（')[0]} · 筛选设置
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setUploadModalOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 lg:hidden"
-            >
-              <FileUp className="h-3.5 w-3.5 text-emerald-600" />
-              <span>导入简历</span>
-            </button>
-            <ArchDrawerTrigger onClick={() => setArchDrawerOpen(true)} />
-          </div>
-        </div>
-
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleStartEvalFromQuery();
           }}
-          className="mt-4 flex flex-col gap-2.5 sm:flex-row"
+          className="flex flex-col gap-2 lg:flex-row lg:items-center"
         >
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <div className="flex min-w-0 items-center gap-2 lg:w-[250px] lg:shrink-0">
+            <span className="icon-badge icon-badge-sm">
+              <UserCheck className="h-3.5 w-3.5" />
+            </span>
+            <select
+              aria-label="选择招聘岗位"
+              value={selectedJdId}
+              onChange={(e) => handleSelectJd(e.target.value)}
+              className="field-input min-w-0 flex-1 px-2.5 py-1.5 text-[12px] font-medium"
+            >
+              {JOB_DESCRIPTIONS.map((jd) => (
+                <option key={jd.id} value={jd.id}>
+                  {jd.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8F959E]" />
             <input
               type="text"
               value={hrQueryInput}
               onChange={(e) => setHrQueryInput(e.target.value)}
               placeholder="输入招聘要求，如：找北京 3 年以上熟悉 Python、LangGraph 和 RAG 的后端工程师"
-              className="field-input w-full py-2.5 pr-3 pl-10 text-sm"
+              className="field-input w-full py-1.5 pr-3 pl-8 text-[13px]"
             />
           </div>
+
           <button
             type="submit"
             disabled={evalStage === 'running'}
-            className="btn-primary shrink-0 text-xs"
+            className="btn-primary shrink-0 text-[12px]"
           >
             {evalStage === 'running' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -725,42 +727,64 @@ export const TalentEvalWorkbench: React.FC = () => {
           </button>
         </form>
 
-        <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="text-slate-400">常用寻访模板：</span>
-          <button
-            type="button"
-            onClick={() =>
-              handleStartEvalFromQuery(
-                '找北京 2 年以上熟悉 Python、LangGraph、RAG 的 AI Agent 后端工程师',
-              )
-            }
-            className="min-h-[32px] rounded-full bg-slate-100/80 px-3 py-1 font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
-          >
-            AI Agent 后端（≥2年）
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              handleStartEvalFromQuery('帮我找一个靠谱的 AI 后端工程师，能扛事就行')
-            }
-            className="min-h-[32px] rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-800 transition-colors hover:bg-amber-100"
-          >
-            宽泛需求（触发口径澄清）
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              handleStartEvalFromQuery(
-                '找北京 3 年以上熟悉 Java、SpringBoot、MySQL 高并发的后端工程师',
-              )
-            }
-            className="min-h-[32px] rounded-full bg-slate-100/80 px-3 py-1 font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
-          >
-            Java 分布式后端（≥3年）
-          </button>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-[#8F959E]">常用寻访模板：</span>
+            <button
+              type="button"
+              onClick={() =>
+                handleStartEvalFromQuery(
+                  '找北京 2 年以上熟悉 Python、LangGraph、RAG 的 AI Agent 后端工程师',
+                )
+              }
+              className="min-h-[28px] rounded-md border border-[#E5E6EB] bg-white px-2 py-0.5 font-medium text-[#4E5358] transition-colors hover:bg-[#F5F6F8]"
+            >
+              AI Agent 后端（≥2年）
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleStartEvalFromQuery('帮我找一个靠谱的 AI 后端工程师，能扛事就行')
+              }
+              className="min-h-[28px] rounded-md border border-amber-200 bg-amber-50/60 px-2 py-0.5 font-medium text-amber-800 transition-colors hover:bg-amber-100"
+            >
+              宽泛需求（触发口径澄清）
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleStartEvalFromQuery(
+                  '找北京 3 年以上熟悉 Java、SpringBoot、MySQL 高并发的后端工程师',
+                )
+              }
+              className="min-h-[28px] rounded-md border border-[#E5E6EB] bg-white px-2 py-0.5 font-medium text-[#4E5358] transition-colors hover:bg-[#F5F6F8]"
+            >
+              Java 分布式后端（≥3年）
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setUploadModalOpen(true)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#E5E6EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1F2329] transition-colors hover:bg-[#F5F6F8]"
+            >
+              <FileUp className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <span>导入简历</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHitlOpen(true)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#E5E6EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1F2329] transition-colors hover:bg-[#F5F6F8]"
+            >
+              <Zap className="h-3.5 w-3.5 text-amber-600" />
+              <span>口径复核</span>
+            </button>
+            <ArchDrawerTrigger onClick={() => setArchDrawerOpen(true)} />
+          </div>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-2.5">
           <PipelineStepStrip
             title={
               evalStage === 'hitl_paused'
@@ -795,21 +819,22 @@ export const TalentEvalWorkbench: React.FC = () => {
         </div>
       </section>
 
-      {/* Top Control Strip */}
-      <section
-        className={`surface-card p-5 ${
-          mobileTab === 'config' ? 'block' : 'hidden lg:block'
-        }`}
-      >
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="shrink-0 text-xs font-semibold text-slate-500">招聘岗位</span>
+      {/* Integrated split review desk: filters & weights | candidate roster | report & originals */}
+      <div className="mt-3 overflow-hidden rounded-lg border border-[#E5E6EB] bg-white lg:grid lg:h-[calc(100dvh-var(--nav-h)-196px)] lg:min-h-[620px] lg:grid-cols-12">
+        {/* Left Column: Hard Filters & Dynamic Dimension Weights */}
+        <aside
+          className={`min-w-0 lg:col-span-3 lg:h-full lg:overflow-y-auto ${
+            mobileTab === 'config' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          <div className="space-y-4 p-4">
+            <div className="lg:hidden">
+              <label className="mb-1 block text-[11px] font-medium text-[#646A73]">招聘岗位</label>
               <select
                 aria-label="选择招聘岗位"
                 value={selectedJdId}
                 onChange={(e) => handleSelectJd(e.target.value)}
-                className="field-input max-w-full px-3 py-2 text-xs font-semibold"
+                className="field-input w-full px-2.5 py-1.5 text-[12px] font-medium"
               >
                 {JOB_DESCRIPTIONS.map((jd) => (
                   <option key={jd.id} value={jd.id}>
@@ -820,196 +845,181 @@ export const TalentEvalWorkbench: React.FC = () => {
             </div>
 
             {/* Hard Filters */}
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 font-medium text-slate-500">
-                <Filter className="h-3.5 w-3.5" />
-                准入门槛：
-              </span>
-              <select
-                aria-label="最低学历"
-                value={minEdu}
-                onChange={(e) => setMinEdu(e.target.value as '全部' | EducationLevel)}
-                className="field-input px-2.5 py-2 text-xs"
-              >
-                <option value="全部">学历不限</option>
-                <option value="本科">本科及以上</option>
-                <option value="硕士">硕士及以上</option>
-              </select>
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#1F2329]">
+                  <Filter className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>准入门槛（SQL 预筛）</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetHardFilters}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#646A73] hover:text-[var(--accent)]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>重置</span>
+                </button>
+              </div>
 
-              <select
-                aria-label="最低年限"
-                value={minYears}
-                onChange={(e) => setMinYears(Number(e.target.value))}
-                className="field-input px-2.5 py-2 text-xs"
-              >
-                <option value={0}>年限不限</option>
-                <option value={2}>≥ 2 年经验</option>
-                <option value={3}>≥ 3 年经验</option>
-                <option value={4}>≥ 4 年经验</option>
-              </select>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <select
+                  aria-label="最低学历"
+                  value={minEdu}
+                  onChange={(e) => setMinEdu(e.target.value as '全部' | EducationLevel)}
+                  className="field-input px-2 py-1.5 text-[12px]"
+                >
+                  <option value="全部">学历不限</option>
+                  <option value="本科">本科及以上</option>
+                  <option value="硕士">硕士及以上</option>
+                </select>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-medium text-slate-400">必备技能：</span>
-                {availableSkillPool.slice(0, 6).map((sk) => {
-                  const active = requiredSkills.includes(sk);
+                <select
+                  aria-label="最低年限"
+                  value={minYears}
+                  onChange={(e) => setMinYears(Number(e.target.value))}
+                  className="field-input px-2 py-1.5 text-[12px]"
+                >
+                  <option value={0}>年限不限</option>
+                  <option value={2}>≥ 2 年经验</option>
+                  <option value={3}>≥ 3 年经验</option>
+                  <option value={4}>≥ 4 年经验</option>
+                </select>
+              </div>
+
+              <div className="mt-2.5">
+                <div className="mb-1.5 text-[11px] text-[#646A73]">必备技能</div>
+                <div className="flex flex-wrap gap-1">
+                  {availableSkillPool.slice(0, 6).map((sk) => {
+                    const active = requiredSkills.includes(sk);
+                    return (
+                      <button
+                        key={sk}
+                        type="button"
+                        onClick={() => toggleSkill(sk)}
+                        className={`min-h-[26px] rounded px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                          active
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-[#E5E6EB] bg-white text-[#4E5358] hover:bg-[#F5F6F8]'
+                        }`}
+                      >
+                        {sk}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Dynamic Dimension Weights */}
+            <div className="border-t border-[#E5E6EB] pt-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <h2 className="text-[12px] font-semibold text-[#1F2329]">动态评估维度权重</h2>
+                  {isWeightsCustomized && (
+                    <span className="rounded bg-[var(--accent-tint)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                      已实时重算
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={resetWeights}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#646A73] hover:text-[var(--accent)]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>重置</span>
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#646A73]">
+                由 Agent 依据当前 JD 职责动态生成；拖动滑块可实时重算候选人综合排序（当前总权重{' '}
+                {totalWeight}%）。
+              </p>
+
+              <div className="mt-3 space-y-3">
+                {currentJd.dimensions.map((dim) => {
+                  const val = weights[dim.id] ?? dim.defaultWeight;
                   return (
-                    <button
-                      key={sk}
-                      type="button"
-                      onClick={() => toggleSkill(sk)}
-                      className={`min-h-[32px] rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
-                        active
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-                      }`}
-                    >
-                      {sk}
-                    </button>
+                    <div key={dim.id} className="space-y-1">
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="font-medium text-[#1F2329]">{dim.name}</span>
+                        <span className="font-mono font-semibold text-[var(--accent)] tabular-nums">
+                          {val}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={60}
+                        step={5}
+                        value={val}
+                        aria-label={`${dim.name} 权重`}
+                        onChange={(e) =>
+                          setWeights((prev) => ({
+                            ...prev,
+                            [dim.id]: Number(e.target.value),
+                          }))
+                        }
+                        className="h-1.5 w-full cursor-pointer accent-[var(--accent)]"
+                      />
+                      <div className="text-[11px] leading-snug text-[#8F959E]">
+                        {dim.description}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             </div>
-          </div>
 
-          {/* Right Business Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setUploadModalOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
-            >
-              <FileUp className="h-3.5 w-3.5 text-emerald-600" />
-              <span>+ 导入候选人简历</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setHitlOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
-            >
-              <Zap className="h-3.5 w-3.5 text-amber-600" />
-              <span>口径复核</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Main 3-Column Enterprise Workbench */}
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Dynamic Dimensions & Benchmarks */}
-        <aside
-          className={`space-y-4 lg:col-span-3 ${
-            mobileTab === 'config' ? 'block' : 'hidden lg:block'
-          }`}
-        >
-          <div className="surface-card p-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <SlidersHorizontal className="h-4 w-4 text-blue-600" />
-                <h2 className="text-sm font-semibold text-slate-900">动态评估维度权重</h2>
-                {isWeightsCustomized && (
-                  <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                    已实时重算
-                  </span>
-                )}
+            {/* Position Recruitment Specification Summary */}
+            <div className="border-t border-[#E5E6EB] pt-4">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#1F2329]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span>当前岗位录用规格</span>
               </div>
-              <button
-                type="button"
-                onClick={resetWeights}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-blue-600"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>重置</span>
-              </button>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              由 Agent 依据当前 JD 职责动态生成；拖动滑块可实时重算候选人综合排序（当前总权重 {totalWeight}%）。
-            </p>
-
-            <div className="mt-4 space-y-4">
-              {currentJd.dimensions.map((dim) => {
-                const val = weights[dim.id] ?? dim.defaultWeight;
-                return (
-                  <div key={dim.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-800">{dim.name}</span>
-                      <span className="font-mono font-semibold text-blue-700 tabular-nums">
-                        {val}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={5}
-                      max={60}
-                      step={5}
-                      value={val}
-                      aria-label={`${dim.name} 权重`}
-                      onChange={(e) =>
-                        setWeights((prev) => ({
-                          ...prev,
-                          [dim.id]: Number(e.target.value),
-                        }))
-                      }
-                      className="h-1.5 w-full cursor-pointer accent-blue-600"
-                    />
-                    <div className="text-[11px] leading-snug text-slate-500">{dim.description}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Position Recruitment Specification Summary */}
-          <div className="surface-card p-5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-              <span>当前岗位录用规格</span>
-            </div>
-            <dl className="mt-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                <dt className="text-slate-500">用人部门</dt>
-                <dd className="font-medium text-slate-800">{currentJd.department}</dd>
+              <dl className="mt-2.5 space-y-2 text-[12px]">
+                <div className="flex items-center justify-between border-b border-[#F0F1F3] pb-1.5">
+                  <dt className="text-[#646A73]">用人部门</dt>
+                  <dd className="font-medium text-[#1F2329]">{currentJd.department}</dd>
+                </div>
+                <div className="flex items-center justify-between border-b border-[#F0F1F3] pb-1.5">
+                  <dt className="text-[#646A73]">工作地 / 薪资</dt>
+                  <dd className="font-medium text-[#1F2329]">
+                    {currentJd.city} · {currentJd.salaryRange}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-[#646A73]">在库候选人</dt>
+                  <dd className="font-mono font-semibold text-[var(--accent)]">
+                    {candidates.length} 份档案
+                  </dd>
+                </div>
+              </dl>
+              <div className="mt-3 rounded-md bg-[#F7F8FA] p-2.5 text-[11px] leading-relaxed text-[#646A73]">
+                评估准则：每项结论须关联简历原文片段；材料缺失或履历时间冲突项独立标记待核验，不直接折算为 0 分。
               </div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                <dt className="text-slate-500">工作地 / 薪资</dt>
-                <dd className="font-medium text-slate-800">
-                  {currentJd.city} · {currentJd.salaryRange}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-slate-500">在库候选人</dt>
-                <dd className="font-mono font-semibold text-blue-700">{candidates.length} 份档案</dd>
-              </div>
-            </dl>
-            <div className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
-              评估准则：每项结论须关联简历原文片段；材料缺失或履历时间冲突项独立标记待核验，不直接折算为 0 分。
             </div>
           </div>
         </aside>
 
-        {/* Center Column: Candidate Ranking & Deep-Dive Report */}
+        {/* Center Column: Candidate Roster */}
         <section
-          className={`min-w-0 space-y-4 lg:col-span-5 ${
-            mobileTab === 'list' || mobileTab === 'report' ? 'block' : 'hidden lg:block'
+          className={`min-w-0 border-t border-[#E5E6EB] lg:col-span-4 lg:h-full lg:overflow-y-auto lg:border-t-0 lg:border-l ${
+            mobileTab === 'list' ? 'block' : 'hidden lg:block'
           }`}
         >
-          {/* Candidate List */}
-          <div
-            className={`surface-card p-5 ${
-              mobileTab === 'list' ? 'block' : 'hidden lg:block'
-            }`}
-          >
+          <div className="p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-[13px] font-semibold text-[#1F2329]">
                 通过预筛候选人（{displayedCandidates.length} / {candidates.length}）
               </h2>
               <button
                 type="button"
                 onClick={() => setOnlyShowPassed((v) => !v)}
-                className={`min-h-[36px] rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                className={`min-h-[28px] rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   onlyShowPassed
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
+                    ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
+                    : 'border border-[#E5E6EB] bg-white text-[#4E5358] hover:bg-[#F5F6F8]'
                 }`}
               >
                 {onlyShowPassed
@@ -1020,9 +1030,9 @@ export const TalentEvalWorkbench: React.FC = () => {
 
             {/* Close-score Tie-Breaker HITL Prompt */}
             {closeScorePair && (
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-3 py-2 text-[12px]">
                 <div className="flex items-center gap-2 text-amber-900">
-                  <Scale className="h-4 w-4 shrink-0 text-amber-600" />
+                  <Scale className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                   <span>
                     检测到分差接近：<strong>{closeScorePair.first.candidate.name}</strong>（
                     {closeScorePair.first.finalScore}分）vs{' '}
@@ -1033,7 +1043,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 <button
                   type="button"
                   onClick={openTieBreakerModal}
-                  className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+                  className="inline-flex items-center gap-1 rounded bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
                 >
                   <Zap className="h-3 w-3" />
                   <span>发起 HITL 择优</span>
@@ -1042,11 +1052,11 @@ export const TalentEvalWorkbench: React.FC = () => {
             )}
 
             {displayedCandidates.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
-                <div className="text-xs font-bold text-slate-900">
+              <div className="rounded-md border border-dashed border-[#D0D3D6] bg-[#F7F8FA] p-6 text-center">
+                <div className="text-[12px] font-semibold text-[#1F2329]">
                   硬性预筛空集 · 流程早停（未触发大模型评估）
                 </div>
-                <p className="mt-1.5 text-xs text-slate-500">
+                <p className="mt-1.5 text-[12px] text-[#646A73]">
                   当前条件（{minEdu === '全部' ? '学历不限' : `${minEdu}及以上`} · ≥ {minYears} 年
                   {requiredSkills.length > 0 ? ` · ${requiredSkills.join(' / ')}` : ''}）下无命中候选人，系统按规则直接终止后续 LLM 评估以节省算力。
                 </p>
@@ -1054,7 +1064,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetHardFilters}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>重置硬性条件</span>
@@ -1062,7 +1072,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setOnlyShowPassed(false)}
-                    className="rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50"
+                    className="rounded-md border border-[#E5E6EB] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1F2329] transition-colors hover:bg-[#F5F6F8]"
                   >
                     查看全部候选人
                   </button>
@@ -1093,19 +1103,32 @@ export const TalentEvalWorkbench: React.FC = () => {
                       setMobileTab('report');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`w-full rounded-2xl p-4 text-left transition-all ${
+                    className={`w-full rounded-md border p-3 text-left transition-colors ${
                       isSelected
-                        ? 'bg-blue-50/60 shadow-[0_1px_2px_rgba(37,99,235,0.08)] ring-1 ring-blue-500/30'
-                        : 'bg-slate-50/60 hover:bg-slate-100/70'
+                        ? 'border-[var(--accent)] bg-[var(--accent-tint)]'
+                        : 'border-[#E5E6EB] bg-white hover:bg-[#F7F8FA]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-slate-400">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold ${
+                            isSelected
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'bg-[#F0F1F3] text-[#4E5358]'
+                          }`}
+                        >
+                          {candidate.name.slice(0, 1)}
+                        </span>
+                        <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-semibold text-[#8F959E]">
                             #{idx + 1}
                           </span>
-                          <span className="text-sm font-bold text-slate-900">{candidate.name}</span>
+                          <span className="text-[13px] font-semibold text-[#1F2329]">
+                            {candidate.name}
+                          </span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeClass(finalBadge)}`}
                           >
@@ -1117,18 +1140,26 @@ export const TalentEvalWorkbench: React.FC = () => {
                             </span>
                           )}
                           {isTieWinner && (
-                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                            <span className="rounded bg-[var(--accent-tint)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
                               HR 择优胜出
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 truncate text-xs text-slate-600">
-                          {candidate.education} · {candidate.school} · {candidate.years} 年经验
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#646A73]">
+                          <span className="inline-flex items-center gap-1">
+                            <GraduationCap className="h-3 w-3 text-[#8F959E]" />
+                            {candidate.education} · {candidate.school}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Briefcase className="h-3 w-3 text-[#8F959E]" />
+                            {candidate.years} 年经验
+                          </span>
+                        </div>
                         </div>
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <div className="flex items-baseline justify-end gap-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
+                        <div className="flex items-baseline justify-end gap-1 font-mono text-[17px] font-semibold text-[#1F2329] tabular-nums">
                           {weightDelta !== 0 && (
                             <span
                               className={`text-[11px] font-semibold ${
@@ -1139,16 +1170,16 @@ export const TalentEvalWorkbench: React.FC = () => {
                             </span>
                           )}
                           <span>{finalScore}</span>
-                          <span className="text-xs font-normal text-slate-400">分</span>
+                          <span className="text-[11px] font-normal text-[#8F959E]">分</span>
                         </div>
-                        <div className="font-mono text-[10px] text-slate-500 tabular-nums">
+                        <div className="font-mono text-[10px] text-[#8F959E] tabular-nums">
                           Rerank {candidate.retrieval.rerankScore.toFixed(2)}
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
-                      <span className="font-mono text-slate-500 tabular-nums">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F3] pt-2 text-[11px]">
+                      <span className="font-mono text-[#8F959E] tabular-nums">
                         Dense {candidate.retrieval.denseScore.toFixed(2)} · BM25{' '}
                         {candidate.retrieval.bm25Score.toFixed(2)} · RRF{' '}
                         {candidate.retrieval.rrfScore.toFixed(2)}
@@ -1156,11 +1187,11 @@ export const TalentEvalWorkbench: React.FC = () => {
                       {hasNullDimension ? (
                         <span className="font-medium text-amber-700">含 null 保护维度</span>
                       ) : !passesHardFilter ? (
-                        <span className="text-slate-500">未过 SQL 硬性门槛</span>
+                        <span className="text-[#8F959E]">未过 SQL 硬性门槛</span>
                       ) : (
                         <span className="text-emerald-700">全维度已取证</span>
                       )}
-                      <span className="inline-flex items-center gap-1 font-semibold text-blue-600 lg:hidden">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] lg:hidden">
                         <span>查看报告</span>
                         <ArrowRight className="h-3 w-3" />
                       </span>
@@ -1171,264 +1202,286 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             )}
           </div>
-
-          {/* Selected Candidate Deep-Dive */}
-          {selectedRow && selectedCandidate ? (
-          <div
-            className={`surface-card p-5 ${
-              mobileTab === 'report' ? 'block' : 'hidden lg:block'
-            }`}
-          >
-            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 lg:hidden">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileTab('list');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回列表</span>
-              </button>
-              <span className="font-mono text-[11px] text-slate-500">可回溯评估报告</span>
-            </div>
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-900">{selectedCandidate.name}</h3>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeClass(selectedRow.finalBadge)}`}
-                  >
-                    {selectedRow.finalBadge}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {selectedCandidate.title} · 综合置信度{' '}
-                  <span className="font-mono font-semibold text-slate-700 tabular-nums">
-                    {Math.round(selectedRow.evalData.overallConfidence * 100)}%
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDeleteCandidate(selectedCandidate)}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-rose-600 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-rose-50"
-                  title="删除材料并级联清理 Milvus 向量"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>删档清向量</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyMarkdownReport}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-[inset_0_0_0_1px_#e6ebf2] transition-colors hover:bg-slate-50"
-                >
-                  <ClipboardCopy className="h-3.5 w-3.5 text-blue-600" />
-                  <span>复制 Markdown 报告</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Recommendation & Risks */}
-            <div className="surface-panel mt-3.5 p-4 text-xs leading-relaxed text-slate-700">
-              <div className="font-semibold text-slate-900">可回溯综合推荐结论</div>
-              <p className="mt-1">{selectedRow.evalData.recommendation}</p>
-              {selectedRow.evalData.riskItems.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {selectedRow.evalData.riskItems.map((risk) => (
-                    <span
-                      key={risk}
-                      className="inline-flex items-center gap-1 rounded bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-rose-200"
-                    >
-                      <AlertTriangle className="h-3 w-3 shrink-0" />
-                      {risk}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Dimension Breakdown */}
-            <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-900">分维度并行 Subagent 取证结果</span>
-                <span className="text-[11px] text-slate-500">点击蓝色引用徽标即可定位右侧 PDF 原文</span>
-              </div>
-
-              {selectedRow.evalData.dimensions.map((dimEval) => {
-                const def = currentJd.dimensions.find((d) => d.id === dimEval.dimensionId);
-                const meta = dimStatusMeta(dimEval.status);
-
-                return (
-                  <div
-                    key={dimEval.dimensionId}
-                    className="surface-panel p-4 transition-colors hover:bg-slate-100/70"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900">
-                          {def?.name ?? dimEval.dimensionId}
-                        </span>
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${meta.cls}`}
-                        >
-                          {meta.label}
-                        </span>
-                        {dimEval.fallbackTriggered && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-                            单分支降级隔离
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                        <span className="text-[11px] text-slate-400">
-                          {dimEval.subagentLatencyMs}ms
-                        </span>
-                        {dimEval.score === null ? (
-                          <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
-                            null
-                          </span>
-                        ) : (
-                          <span className="font-bold text-slate-900">{dimEval.score} 分</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{dimEval.summary}</p>
-
-                    {dimEval.riskNote && (
-                      <div className="mt-2 flex items-start gap-1.5 rounded bg-amber-50/80 px-2.5 py-1.5 text-[11px] text-amber-800">
-                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                        <span>{dimEval.riskNote}</span>
-                      </div>
-                    )}
-
-                    {/* Inline Evidence Quote Expansion + Clickable Locate Badges */}
-                    {dimEval.evidenceRefs.length > 0 && (
-                      <div className="mt-2 space-y-1.5">
-                        {dimEval.evidenceRefs.map((ref) => (
-                          <blockquote
-                            key={`q-${ref.chunkId}`}
-                            className={`rounded-r-md border-l-2 px-2.5 py-1.5 text-[11px] leading-relaxed ${
-                              ref.matchType === 'conflict_detected'
-                                ? 'border-rose-400 bg-rose-50/50 text-rose-900'
-                                : 'border-blue-400 bg-slate-50/90 text-slate-700'
-                            }`}
-                          >
-                            “{ref.quote}”
-                          </blockquote>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Clickable Evidence Badges + Inline HITL Trigger for null */}
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {dimEval.evidenceRefs.length === 0 ? (
-                          <span className="text-[11px] italic text-slate-400">
-                            未检索到直接原文佐证
-                          </span>
-                        ) : (
-                          dimEval.evidenceRefs.map((ref) => {
-                            const isActive = activeChunkId === ref.chunkId;
-                            return (
-                              <button
-                                key={ref.chunkId}
-                                type="button"
-                                onClick={() => handleLocateEvidence(ref.chunkId)}
-                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
-                                  isActive
-                                    ? 'border-blue-600 bg-blue-600 text-white'
-                                    : ref.matchType === 'conflict_detected'
-                                      ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-                                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
-                                }`}
-                              >
-                                <FileText className="h-3 w-3" />
-                                <span>
-                                  定位原件 P{ref.page} · {ref.chunkId}
-                                </span>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-
-                      {(dimEval.status === 'missing_evidence' || dimEval.status === 'conflict') && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openNullModal(
-                              selectedCandidate.id,
-                              selectedCandidate.name,
-                              dimEval,
-                              def?.name ?? dimEval.dimensionId,
-                            )
-                          }
-                          className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100"
-                        >
-                          <Zap className="h-3 w-3 text-amber-600" />
-                          <span>人工补证核验</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          ) : null}
         </section>
 
-        {/* Right Column: Evidence PDF Viewer & MCP Audit Log */}
+        {/* Right Column: Paper Evaluation Report + Original Document & MCP Audit */}
         <aside
-          className={`min-w-0 lg:col-span-4 ${
+          className={`min-w-0 border-t border-[#E5E6EB] lg:col-span-5 lg:h-full lg:overflow-y-auto lg:border-t-0 lg:border-l ${
             mobileTab === 'report' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="surface-card overflow-hidden lg:sticky lg:top-[calc(var(--nav-h,108px)+16px)]">
-            {/* Tabs */}
-            <div className="flex gap-1 p-2">
-              <button
-                type="button"
-                onClick={() => setRightTab('evidence')}
-                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                  rightTab === 'evidence'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-800'
-                }`}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                <span>原件溯源（PDF Chunk）</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRightTab('mcp')}
-                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                  rightTab === 'mcp'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-800'
-                }`}
-              >
-                <Lock className="h-3.5 w-3.5" />
-                <span>MCP 审计日志</span>
-                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-                  {MCP_AUDIT_LOGS.length}
-                </span>
-              </button>
-            </div>
+          {/* Tabs */}
+          <div className="flex gap-1 border-b border-[#E5E6EB] bg-white p-2 lg:sticky lg:top-0 lg:z-10">
+            <button
+              type="button"
+              onClick={() => setRightTab('report')}
+              className={`flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium transition-colors ${
+                rightTab === 'report'
+                  ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
+                  : 'text-[#646A73] hover:bg-[#F5F6F8] hover:text-[#1F2329]'
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>评估报告</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('evidence')}
+              className={`flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium transition-colors ${
+                rightTab === 'evidence'
+                  ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
+                  : 'text-[#646A73] hover:bg-[#F5F6F8] hover:text-[#1F2329]'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>原件溯源</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('mcp')}
+              className={`flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium transition-colors ${
+                rightTab === 'mcp'
+                  ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
+                  : 'text-[#646A73] hover:bg-[#F5F6F8] hover:text-[#1F2329]'
+              }`}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span>MCP 审计</span>
+              <span className="rounded bg-[#F5F6F8] px-1.5 py-0.5 font-mono text-[10px] text-[#646A73]">
+                {MCP_AUDIT_LOGS.length}
+              </span>
+            </button>
+          </div>
 
-            {rightTab === 'evidence' ? (
-              selectedCandidate ? (
+          {rightTab === 'report' ? (
+            selectedRow && selectedCandidate ? (
+              <div className="p-4">
+                <div className="mb-3 flex items-center justify-between border-b border-[#E5E6EB] pb-2.5 lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileTab('list');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#E5E6EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1F2329]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>返回列表</span>
+                  </button>
+                  <span className="font-mono text-[11px] text-[#8F959E]">可回溯评估报告</span>
+                </div>
+
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E6EB] pb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-[15px] font-semibold text-[#1F2329]">
+                        {selectedCandidate.name}
+                      </h3>
+                      <span
+                        className={`rounded px-2 py-0.5 text-[11px] font-semibold ${badgeClass(selectedRow.finalBadge)}`}
+                      >
+                        {selectedRow.finalBadge}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[12px] text-[#646A73]">
+                      {selectedCandidate.title} · 综合置信度{' '}
+                      <span className="font-mono font-semibold text-[#1F2329] tabular-nums">
+                        {Math.round(selectedRow.evalData.overallConfidence * 100)}%
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCandidate(selectedCandidate)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#E5E6EB] bg-white px-2.5 py-1 text-[12px] font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                      title="删除材料并级联清理 Milvus 向量"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>删档清向量</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyMarkdownReport}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#E5E6EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#1F2329] transition-colors hover:bg-[#F5F6F8]"
+                    >
+                      <ClipboardCopy className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      <span>复制 Markdown 报告</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Recommendation & Risks */}
+                <div className="mt-3 rounded-md bg-[#F7F8FA] p-3 text-[12px] leading-relaxed text-[#4E5358]">
+                  <div className="font-semibold text-[#1F2329]">可回溯综合推荐结论</div>
+                  <p className="mt-1">{selectedRow.evalData.recommendation}</p>
+                  {selectedRow.evalData.riskItems.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {selectedRow.evalData.riskItems.map((risk) => (
+                        <span
+                          key={risk}
+                          className="inline-flex items-center gap-1 rounded bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-rose-200"
+                        >
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                          {risk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Dimension Breakdown */}
+                <div className="mt-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-semibold text-[#1F2329]">
+                      分维度并行 Subagent 取证结果
+                    </span>
+                    <span className="text-[11px] text-[#8F959E]">
+                      点击引用徽标可定位原件原文
+                    </span>
+                  </div>
+
+                  {selectedRow.evalData.dimensions.map((dimEval) => {
+                    const def = currentJd.dimensions.find((d) => d.id === dimEval.dimensionId);
+                    const meta = dimStatusMeta(dimEval.status);
+
+                    return (
+                      <div
+                        key={dimEval.dimensionId}
+                        className="rounded-md border border-[#E5E6EB] p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[12px] font-semibold text-[#1F2329]">
+                              {def?.name ?? dimEval.dimensionId}
+                            </span>
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${meta.cls}`}
+                            >
+                              {meta.label}
+                            </span>
+                            {dimEval.fallbackTriggered && (
+                              <span className="rounded bg-[#F5F6F8] px-1.5 py-0.5 font-mono text-[10px] text-[#646A73]">
+                                单分支降级隔离
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2 font-mono text-[12px] tabular-nums">
+                            <span className="text-[11px] text-[#8F959E]">
+                              {dimEval.subagentLatencyMs}ms
+                            </span>
+                            {dimEval.score === null ? (
+                              <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                                null
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-[#1F2329]">
+                                {dimEval.score} 分
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <p className="mt-1.5 text-[12px] leading-relaxed text-[#4E5358]">
+                          {dimEval.summary}
+                        </p>
+
+                        {dimEval.riskNote && (
+                          <div className="mt-2 flex items-start gap-1.5 rounded bg-amber-50/80 px-2.5 py-1.5 text-[11px] text-amber-800">
+                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span>{dimEval.riskNote}</span>
+                          </div>
+                        )}
+
+                        {/* Inline Evidence Quote Expansion + Clickable Locate Badges */}
+                        {dimEval.evidenceRefs.length > 0 && (
+                          <div className="mt-2 space-y-1.5">
+                            {dimEval.evidenceRefs.map((ref) => (
+                              <blockquote
+                                key={`q-${ref.chunkId}`}
+                                className={`rounded-r-md border-l-2 px-2.5 py-1.5 text-[11px] leading-relaxed ${
+                                  ref.matchType === 'conflict_detected'
+                                    ? 'border-rose-400 bg-rose-50/50 text-rose-900'
+                                    : 'border-[var(--accent-line)] bg-[#F7F8FA] text-[#4E5358]'
+                                }`}
+                              >
+                                “{ref.quote}”
+                              </blockquote>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Clickable Evidence Badges + Inline HITL Trigger for null */}
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {dimEval.evidenceRefs.length === 0 ? (
+                              <span className="text-[11px] italic text-[#8F959E]">
+                                未检索到直接原文佐证
+                              </span>
+                            ) : (
+                              dimEval.evidenceRefs.map((ref) => {
+                                const isActive = activeChunkId === ref.chunkId;
+                                return (
+                                  <button
+                                    key={ref.chunkId}
+                                    type="button"
+                                    onClick={() => handleLocateEvidence(ref.chunkId)}
+                                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                                      isActive
+                                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                                        : ref.matchType === 'conflict_detected'
+                                          ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                          : 'border-[#E5E6EB] bg-white text-[var(--accent)] hover:bg-[var(--accent-tint)]'
+                                    }`}
+                                  >
+                                    <FileText className="h-3 w-3" />
+                                    <span>
+                                      定位原件 P{ref.page} · {ref.chunkId}
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+
+                          {(dimEval.status === 'missing_evidence' ||
+                            dimEval.status === 'conflict') && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openNullModal(
+                                  selectedCandidate.id,
+                                  selectedCandidate.name,
+                                  dimEval,
+                                  def?.name ?? dimEval.dimensionId,
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                            >
+                              <Zap className="h-3 w-3 text-amber-600" />
+                              <span>人工补证核验</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 text-center text-[12px] text-[#8F959E]">
+                当前没有可展示的候选人评估报告。
+              </div>
+            )
+          ) : rightTab === 'evidence' ? (
+            selectedCandidate ? (
               <div className="p-4">
                 {/* Document Version Metadata */}
-                <div className="surface-panel p-3.5 text-[11px]">
+                <div className="rounded-md bg-[#F7F8FA] p-3 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-[#1F2329]">
                       {selectedCandidate.name} · 简历解析原件
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -1438,14 +1491,14 @@ export const TalentEvalWorkbench: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setPdfPreviewOpen(true)}
-                        className="inline-flex items-center gap-1 rounded border border-blue-200 bg-white px-2 py-0.5 font-medium text-blue-700 hover:bg-blue-50"
+                        className="inline-flex items-center gap-1 rounded border border-[#E5E6EB] bg-white px-2 py-0.5 font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)]"
                       >
                         <Eye className="h-3 w-3" />
                         <span>预览 A4 原件</span>
                       </button>
                     </div>
                   </div>
-                  <div className="mt-1.5 space-y-0.5 font-mono text-[10px] text-slate-500">
+                  <div className="mt-1.5 space-y-0.5 font-mono text-[10px] text-[#8F959E]">
                     <div className="truncate">MinIO: {selectedCandidate.resumeDoc.minioKey}</div>
                     <div>
                       解析器：{selectedCandidate.resumeDoc.parsedBy} · SHA256:{' '}
@@ -1454,21 +1507,21 @@ export const TalentEvalWorkbench: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Simulated PDF Pages */}
-                <div className="mt-3 max-h-[620px] space-y-4 overflow-y-auto pr-1">
+                {/* Original Document Pages */}
+                <div className="mt-3 space-y-3">
                   {selectedCandidate.resumeDoc.pages.map((page) => (
                     <div
                       key={page.pageNumber}
-                      className="rounded-xl bg-slate-50/60 p-3"
+                      className="rounded-md bg-[#F7F8FA] p-3"
                     >
-                      <div className="mb-2 flex items-center justify-between border-b border-slate-200/80 pb-1.5 text-[11px]">
-                        <span className="font-mono font-semibold text-slate-600">
+                      <div className="mb-2 flex items-center justify-between border-b border-[#E5E6EB] pb-1.5 text-[11px]">
+                        <span className="font-mono font-semibold text-[#4E5358]">
                           PAGE {page.pageNumber} / {selectedCandidate.resumeDoc.totalPages}
                         </span>
-                        <span className="text-slate-400">可信证据坐标映射</span>
+                        <span className="text-[#8F959E]">可信证据坐标映射</span>
                       </div>
 
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         {page.chunks.map((chunk) => {
                           const isFocused = activeChunkId === chunk.chunkId;
                           const isFlashing = flashChunkId === chunk.chunkId;
@@ -1481,27 +1534,27 @@ export const TalentEvalWorkbench: React.FC = () => {
                                 chunkRefs.current[chunk.chunkId] = el;
                               }}
                               onClick={() => setActiveChunkId(chunk.chunkId)}
-                              className={`cursor-pointer rounded-xl p-3 text-xs transition-all ${
+                              className={`cursor-pointer rounded-md p-3 text-xs transition-colors ${
                                 isFlashing ? 'chunk-flash ' : ''
                               }${
                                 isFocused
                                   ? isConflict
                                     ? 'bg-rose-50/80 ring-1 ring-rose-300'
-                                    : 'bg-blue-50/80 ring-1 ring-blue-300'
+                                    : 'bg-[var(--accent-tint)] ring-1 ring-[var(--accent-line)]'
                                   : isConflict
                                     ? 'bg-rose-50/40 ring-1 ring-rose-200/70 hover:bg-rose-50/70'
-                                    : 'bg-white ring-1 ring-slate-200/70 hover:bg-slate-50'
+                                    : 'bg-white ring-1 ring-[#E5E6EB] hover:bg-[#F7F8FA]'
                               }`}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-1">
-                                <span className="text-[11px] font-semibold text-slate-800">
+                                <span className="text-[11px] font-semibold text-[#1F2329]">
                                   {chunk.section}
                                 </span>
-                                <span className="font-mono text-[10px] text-slate-400">
+                                <span className="font-mono text-[10px] text-[#8F959E]">
                                   {chunk.chunkId} · bbox[{chunk.bbox.join(',')}]
                                 </span>
                               </div>
-                              <p className="mt-1.5 leading-relaxed text-slate-700">{chunk.text}</p>
+                              <p className="mt-1.5 leading-relaxed text-[#4E5358]">{chunk.text}</p>
 
                               {isFocused && (
                                 <div
@@ -1532,15 +1585,15 @@ export const TalentEvalWorkbench: React.FC = () => {
                   ))}
                 </div>
               </div>
-              ) : (
-                <div className="p-6 text-center text-xs text-slate-500">
-                  当前硬性预筛为空集，流程早停，未拉取候选人 PDF 原件。
-                </div>
-              )
             ) : (
+              <div className="p-6 text-center text-[12px] text-[#8F959E]">
+                当前硬性预筛为空集，流程早停，未拉取候选人 PDF 原件。
+              </div>
+            )
+          ) : (
               <div className="p-4">
-                <div className="surface-panel p-3.5 text-[11px] text-slate-600">
-                  <div className="font-semibold text-slate-900">
+                <div className="rounded-md bg-[#F7F8FA] p-3 text-[11px] text-[#4E5358]">
+                  <div className="font-semibold text-[#1F2329]">
                     MCP Streamable HTTP 只读安全审计
                   </div>
                   <p className="mt-1">
@@ -1548,18 +1601,20 @@ export const TalentEvalWorkbench: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="mt-3 space-y-2.5">
+                <div className="mt-3 space-y-2">
                   {MCP_AUDIT_LOGS.map((log) => {
                     const is404 = log.httpStatus === 404;
                     return (
                       <div
                         key={log.id}
-                        className={`rounded-xl p-3.5 text-xs ${
-                          is404 ? 'bg-rose-50/50 ring-1 ring-rose-200/70' : 'surface-panel'
+                        className={`rounded-md p-3 text-xs ${
+                          is404 ? 'bg-rose-50/50 ring-1 ring-rose-200/70' : 'bg-[#F7F8FA]'
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-slate-900">{log.toolName}</span>
+                          <span className="font-mono font-semibold text-[#1F2329]">
+                            {log.toolName}
+                          </span>
                           <div className="flex items-center gap-1.5 font-mono text-[11px]">
                             <span
                               className={`rounded px-1.5 py-0.5 font-semibold ${
@@ -1570,21 +1625,21 @@ export const TalentEvalWorkbench: React.FC = () => {
                             >
                               HTTP {log.httpStatus}
                             </span>
-                            <span className="text-slate-400 tabular-nums">{log.latencyMs}ms</span>
+                            <span className="text-[#8F959E] tabular-nums">{log.latencyMs}ms</span>
                           </div>
                         </div>
-                        <div className="mt-1 font-mono text-[11px] text-slate-500">
+                        <div className="mt-1 font-mono text-[11px] text-[#8F959E]">
                           {log.timestamp} · {log.scope}
                         </div>
-                        <p className="mt-1.5 text-[11px] text-slate-700">{log.note}</p>
+                        <p className="mt-1.5 text-[11px] text-[#4E5358]">{log.note}</p>
                         <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px]">
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[#646A73] ring-1 ring-[#E5E6EB]">
                             TokenIdentityOnly: true
                           </span>
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[#646A73] ring-1 ring-[#E5E6EB]">
                             RawTextRedacted: true
                           </span>
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[#646A73] ring-1 ring-[#E5E6EB]">
                             Circuit: {log.circuitState}
                           </span>
                         </div>
@@ -1593,8 +1648,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   })}
                 </div>
               </div>
-            )}
-          </div>
+          )}
         </aside>
       </div>
 
@@ -1605,23 +1659,23 @@ export const TalentEvalWorkbench: React.FC = () => {
             setTraceOpen(false);
             setTraceRunning(false);
           }}
-          className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end bg-[#1F2329]/25"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="LangGraph 决策主图执行追踪"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
+            className="flex h-full w-full max-w-xl flex-col border-l border-[#E5E6EB] bg-white"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E5E6EB] px-5 py-4">
               <div className="flex min-w-0 items-center gap-2">
-                <Activity className="h-4 w-4 shrink-0 text-blue-600" />
+                <Activity className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-semibold text-[#1F2329]">
                     LangGraph 决策主图执行追踪（Trace）
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#646A73]">
                     业务 State 与只读 Runtime Context 隔离 · Send() 并行 Subagent
                   </p>
                 </div>
@@ -1633,7 +1687,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   setTraceRunning(false);
                 }}
                 aria-label="关闭执行追踪"
-                className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="shrink-0 rounded-md p-1 text-[#8F959E] transition-colors hover:bg-[#F5F6F8] hover:text-[#4E5358]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1656,21 +1710,21 @@ export const TalentEvalWorkbench: React.FC = () => {
                         ) : (
                           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                         )}
-                        <span className="text-xs font-bold text-slate-900">{step.title}</span>
+                        <span className="text-xs font-semibold text-[#1F2329]">{step.title}</span>
                       </div>
-                      <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                      <span className="font-mono text-[11px] text-[#646A73] tabular-nums">
                         {step.durationMs}ms
                       </span>
                     </div>
 
-                    <div className="mt-1 font-mono text-[10px] text-slate-400">
+                    <div className="mt-1 font-mono text-[10px] text-[#8F959E]">
                       node: {step.nodeName}
                     </div>
-                    <p className="mt-1.5 text-xs text-slate-700">{step.summary}</p>
+                    <p className="mt-1.5 text-xs text-[#4E5358]">{step.summary}</p>
 
                     <ul className="mt-2 space-y-1">
                       {step.details.map((d) => (
-                        <li key={d} className="text-[11px] text-slate-600">
+                        <li key={d} className="text-[11px] text-[#646A73]">
                           · {d}
                         </li>
                       ))}
@@ -1684,7 +1738,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                             className={`flex items-center justify-between rounded px-2.5 py-1.5 text-[11px] ${
                               br.status === 'degraded_isolated'
                                 ? 'bg-amber-100/80 text-amber-900'
-                                : 'bg-slate-50 text-slate-700'
+                                : 'bg-[#F7F8FA] text-[#4E5358]'
                             }`}
                           >
                             <span className="font-medium">
@@ -1702,18 +1756,18 @@ export const TalentEvalWorkbench: React.FC = () => {
               })}
 
               {traceRunning && (
-                <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-700">
+                <div className="flex items-center gap-2 rounded-md border border-[#E5E6EB] bg-[#F7F8FA] px-3.5 py-2.5 text-xs font-medium text-[var(--accent)]">
                   <Sparkles className="h-4 w-4 animate-spin" />
                   <span>正在执行下一个 StateGraph 节点...</span>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex items-center justify-between border-t border-[#E5E6EB] bg-[#F7F8FA] px-5 py-3">
               <button
                 type="button"
                 onClick={runLangGraphTrace}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E6EB] bg-white px-3 py-1.5 text-xs font-medium text-[#4E5358] hover:bg-[#F5F6F8]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>重新回放链路</span>
@@ -1721,7 +1775,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTraceOpen(false)}
-                className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
               >
                 完成查看
               </button>
@@ -1734,19 +1788,19 @@ export const TalentEvalWorkbench: React.FC = () => {
       {hitlOpen && (
         <div
           onClick={() => setHitlOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2329]/30 p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="LangGraph HITL 中断澄清"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-[#E5E6EB] bg-white"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E5E6EB] px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Zap className="h-4 w-4 shrink-0 text-amber-600" />
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-semibold text-[#1F2329]">
                   LangGraph HITL 中断澄清（Checkpoint 挂起）
                 </h3>
               </div>
@@ -1754,20 +1808,20 @@ export const TalentEvalWorkbench: React.FC = () => {
                 type="button"
                 onClick={() => setHitlOpen(false)}
                 aria-label="关闭澄清窗口"
-                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="shrink-0 rounded p-1 text-[#8F959E] transition-colors hover:bg-[#F5F6F8] hover:text-[#4E5358]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3 p-5 text-xs">
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-600">
+              <div className="rounded-md border border-[#E5E6EB] bg-[#F7F8FA] px-3 py-2 font-mono text-[11px] text-[#646A73]">
                 <div>checkpoint_id: {currentJd.hitlScenario.checkpointId}</div>
                 <div>thread_id: {currentJd.hitlScenario.threadId}</div>
                 <div>interrupt_node: {currentJd.hitlScenario.triggerNode}</div>
               </div>
 
-              <div className="font-semibold text-slate-900">{currentJd.hitlScenario.question}</div>
+              <div className="font-semibold text-[#1F2329]">{currentJd.hitlScenario.question}</div>
               <p className="rounded-md border border-amber-200 bg-amber-50/60 p-2.5 text-amber-900">
                 {currentJd.hitlScenario.contextSnippet}
               </p>
@@ -1780,8 +1834,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                       key={opt.id}
                       className={`block cursor-pointer rounded-lg border p-3 transition-colors ${
                         checked
-                          ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-500/20'
-                          : 'border-slate-200 hover:border-slate-300'
+                          ? 'border-[var(--accent)] bg-[var(--accent-tint)] ring-1 ring-[var(--accent-line)]'
+                          : 'border-[#E5E6EB] hover:border-[#D0D3D6]'
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -1790,11 +1844,11 @@ export const TalentEvalWorkbench: React.FC = () => {
                           name="hitl-opt"
                           checked={checked}
                           onChange={() => setHitlSelectedOpt(opt.id)}
-                          className="mt-0.5 accent-blue-600"
+                          className="mt-0.5 accent-[var(--accent)]"
                         />
                         <div>
-                          <div className="font-semibold text-slate-900">{opt.label}</div>
-                          <div className="mt-0.5 text-[11px] text-slate-600">{opt.description}</div>
+                          <div className="font-semibold text-[#1F2329]">{opt.label}</div>
+                          <div className="mt-0.5 text-[11px] text-[#646A73]">{opt.description}</div>
                         </div>
                       </div>
                     </label>
@@ -1803,7 +1857,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-[#E5E6EB] bg-[#F7F8FA] px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setHitlOpen(false)}
@@ -1816,7 +1870,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 disabled={hitlResuming}
                 aria-busy={hitlResuming}
                 onClick={handleConfirmHitl}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{hitlResuming ? 'Checkpoint 局部重跑中...' : '确认口径并恢复图执行'}</span>
@@ -1830,19 +1884,19 @@ export const TalentEvalWorkbench: React.FC = () => {
       {nullModalTarget && (
         <div
           onClick={() => setNullModalTarget(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2329]/30 p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="HITL 补充证据与人工定级"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-[#E5E6EB] bg-white"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E5E6EB] px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Zap className="h-4 w-4 shrink-0 text-amber-600" />
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-semibold text-[#1F2329]">
                   HITL 补充证据与人工定级（{nullModalTarget.candidateName} · {nullModalTarget.dimName}）
                 </h3>
               </div>
@@ -1850,7 +1904,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                 type="button"
                 onClick={() => setNullModalTarget(null)}
                 aria-label="关闭人工定级窗口"
-                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="shrink-0 rounded p-1 text-[#8F959E] transition-colors hover:bg-[#F5F6F8] hover:text-[#4E5358]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1863,33 +1917,33 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E5E6EB] p-2.5 hover:bg-[#F7F8FA]">
                   <input
                     type="radio"
                     name="null-ruling"
                     checked={nullRuling === 'supplement'}
                     onChange={() => setNullRuling('supplement')}
-                    className="accent-blue-600"
+                    className="accent-[var(--accent)]"
                   />
                   <div>
-                    <div className="font-semibold text-slate-900">补充有效证据并赋值</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="font-semibold text-[#1F2329]">补充有效证据并赋值</div>
+                    <div className="text-[11px] text-[#646A73]">
                       通过面试追问或材料核验补齐证据，取消 null 保护并重算总分
                     </div>
                   </div>
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E5E6EB] p-2.5 hover:bg-[#F7F8FA]">
                   <input
                     type="radio"
                     name="null-ruling"
                     checked={nullRuling === 'confirm_conflict'}
                     onChange={() => setNullRuling('confirm_conflict')}
-                    className="accent-blue-600"
+                    className="accent-[var(--accent)]"
                   />
                   <div>
-                    <div className="font-semibold text-slate-900">确认存在冲突/不足 · 降权处理（65 分）</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="font-semibold text-[#1F2329]">确认存在冲突/不足 · 降权处理（65 分）</div>
+                    <div className="text-[11px] text-[#646A73]">
                       经人工确认后按保守分值计入总分，并在报告中保留风险备注
                     </div>
                   </div>
@@ -1898,9 +1952,9 @@ export const TalentEvalWorkbench: React.FC = () => {
 
               {nullRuling === 'supplement' && (
                 <div>
-                  <div className="mb-1 flex items-center justify-between font-semibold text-slate-700">
+                  <div className="mb-1 flex items-center justify-between font-semibold text-[#4E5358]">
                     <span>人工核验后维度得分</span>
-                    <span className="font-mono text-blue-700">{nullScoreInput} 分</span>
+                    <span className="font-mono text-[var(--accent)]">{nullScoreInput} 分</span>
                   </div>
                   <input
                     type="range"
@@ -1909,13 +1963,13 @@ export const TalentEvalWorkbench: React.FC = () => {
                     step={1}
                     value={nullScoreInput}
                     onChange={(e) => setNullScoreInput(Number(e.target.value))}
-                    className="h-1.5 w-full cursor-pointer accent-blue-600"
+                    className="h-1.5 w-full cursor-pointer accent-[var(--accent)]"
                   />
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">
+                <label className="mb-1 block font-semibold text-[#4E5358]">
                   人工补充证据 / 核验说明（写入 Checkpoint 审计）
                 </label>
                 <textarea
@@ -1923,12 +1977,12 @@ export const TalentEvalWorkbench: React.FC = () => {
                   value={nullNoteInput}
                   onChange={(e) => setNullNoteInput(e.target.value)}
                   placeholder="请输入电话核验或一面追问补充的真实依据..."
-                  className="w-full rounded-md border border-slate-200 p-2.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                  className="w-full rounded-md border border-[#E5E6EB] p-2.5 text-xs text-[#1F2329] outline-none focus:border-[var(--accent)]"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-[#E5E6EB] bg-[#F7F8FA] px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setNullModalTarget(null)}
@@ -1953,19 +2007,19 @@ export const TalentEvalWorkbench: React.FC = () => {
       {tieBreakerModalOpen && closeScorePair && (
         <div
           onClick={() => setTieBreakerModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2329]/30 p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="HITL 候选人分差接近择优"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg border border-[#E5E6EB] bg-white"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E5E6EB] px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Scale className="h-4 w-4 shrink-0 text-amber-600" />
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-semibold text-[#1F2329]">
                   HITL 候选人分差接近择优（分差 {closeScorePair.diff} 分）
                 </h3>
               </div>
@@ -1973,14 +2027,14 @@ export const TalentEvalWorkbench: React.FC = () => {
                 type="button"
                 onClick={() => setTieBreakerModalOpen(false)}
                 aria-label="关闭择优窗口"
-                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="shrink-0 rounded p-1 text-[#8F959E] transition-colors hover:bg-[#F5F6F8] hover:text-[#4E5358]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3 p-5 text-xs">
-              <p className="text-slate-600">
+              <p className="text-[#646A73]">
                 两位候选人加权得分接近（≤ 3 分），LangGraph 在排序合成前挂起请求 HR / 用人经理最终拍板：
               </p>
 
@@ -1992,8 +2046,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                       key={row.candidate.id}
                       className={`cursor-pointer rounded-lg border p-3 transition-colors ${
                         selected
-                          ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-500/20'
-                          : 'border-slate-200 hover:border-slate-300'
+                          ? 'border-[var(--accent)] bg-[var(--accent-tint)] ring-1 ring-[var(--accent-line)]'
+                          : 'border-[#E5E6EB] hover:border-[#D0D3D6]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -2003,18 +2057,20 @@ export const TalentEvalWorkbench: React.FC = () => {
                             name="tie-winner"
                             checked={selected}
                             onChange={() => setTieWinnerId(row.candidate.id)}
-                            className="accent-blue-600"
+                            className="accent-[var(--accent)]"
                           />
-                          <span className="text-sm font-bold text-slate-900">
+                          <span className="text-sm font-semibold text-[#1F2329]">
                             {row.candidate.name}
                           </span>
                         </div>
-                        <span className="font-mono font-bold text-blue-700">{row.finalScore} 分</span>
+                        <span className="font-mono font-semibold text-[var(--accent)]">
+                          {row.finalScore} 分
+                        </span>
                       </div>
-                      <div className="mt-1.5 text-[11px] text-slate-500">
+                      <div className="mt-1.5 text-[11px] text-[#646A73]">
                         {row.candidate.education} · {row.candidate.years} 年 · {row.finalBadge}
                       </div>
-                      <p className="mt-1.5 line-clamp-3 text-[11px] text-slate-700">
+                      <p className="mt-1.5 line-clamp-3 text-[11px] text-[#4E5358]">
                         {row.evalData.recommendation}
                       </p>
                     </label>
@@ -2023,17 +2079,17 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">择优拍板理由</label>
+                <label className="mb-1 block font-semibold text-[#4E5358]">择优拍板理由</label>
                 <input
                   type="text"
                   value={tieReasonInput}
                   onChange={(e) => setTieReasonInput(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                  className="w-full rounded-md border border-[#E5E6EB] px-3 py-1.5 text-xs text-[#1F2329] outline-none focus:border-[var(--accent)]"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-[#E5E6EB] bg-[#F7F8FA] px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => setTieBreakerModalOpen(false)}
@@ -2061,20 +2117,20 @@ export const TalentEvalWorkbench: React.FC = () => {
             setQueryHitlOpen(false);
             setEvalStage('done');
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2329]/30 p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="模糊需求 HITL 中断澄清"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl border border-amber-200 bg-white shadow-2xl"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-[#E5E6EB] bg-white"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-amber-50/60 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E5E6EB] bg-amber-50/60 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Zap className="h-4 w-4 shrink-0 text-amber-600" />
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-semibold text-[#1F2329]">
                     检测到模糊需求 · 自动触发 LangGraph HITL 中断澄清
                   </h3>
                   <p className="font-mono text-[10px] text-amber-800">
@@ -2089,7 +2145,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                   setEvalStage('done');
                 }}
                 aria-label="关闭澄清窗口"
-                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
+                className="shrink-0 rounded p-1 text-[#8F959E] transition-colors hover:bg-white/60 hover:text-[#4E5358]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2101,7 +2157,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">1. 目标岗位方向</label>
+                <label className="mb-1 block font-semibold text-[#4E5358]">1. 目标岗位方向</label>
                 <select
                   value={clarifyJdId}
                   onChange={(e) => {
@@ -2110,7 +2166,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                     setClarifyYears(jd.minYears);
                     setClarifySkills(jd.requiredSkills);
                   }}
-                  className="w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                  className="w-full rounded-md border border-[#E5E6EB] bg-white px-3 py-1.5 text-xs text-[#1F2329]"
                 >
                   {JOB_DESCRIPTIONS.map((jd) => (
                     <option key={jd.id} value={jd.id}>
@@ -2121,7 +2177,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">2. 最低工作年限要求</label>
+                <label className="mb-1 block font-semibold text-[#4E5358]">2. 最低工作年限要求</label>
                 <div className="flex gap-2">
                   {[
                     { v: 0, label: '年限不限（含应届）' },
@@ -2134,8 +2190,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                       onClick={() => setClarifyYears(opt.v)}
                       className={`flex-1 rounded-md border py-1.5 text-xs font-medium ${
                         clarifyYears === opt.v
-                          ? 'border-blue-600 bg-blue-50 text-blue-700'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]'
+                          : 'border-[#E5E6EB] text-[#646A73] hover:bg-[#F7F8FA]'
                       }`}
                     >
                       {opt.label}
@@ -2145,7 +2201,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">
+                <label className="mb-1 block font-semibold text-[#4E5358]">
                   3. 勾选必选技术栈（SQL 白名单预筛）
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2162,8 +2218,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                         }
                         className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-medium ${
                           active
-                            ? 'bg-blue-600 text-white'
-                            : 'border border-slate-200 bg-slate-50 text-slate-600'
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-[#E5E6EB] bg-[#F7F8FA] text-[#646A73]'
                         }`}
                       >
                         {sk}
@@ -2174,7 +2230,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-[#E5E6EB] bg-[#F7F8FA] px-5 py-3 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -2250,14 +2306,14 @@ export const TalentEvalWorkbench: React.FC = () => {
         ]}
         extraContent={
           <div className="surface-panel p-4 text-xs">
-            <div className="font-bold text-slate-900">当前岗位参数化预筛与混合检索管道</div>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <div className="font-semibold text-[#1F2329]">当前岗位参数化预筛与混合检索管道</div>
+            <p className="mt-1 text-[11px] text-[#646A73]">
               字段白名单 + SQLAlchemy 参数化预筛（模型不直接拼写 SQL）→ Dense + BM25 双路 RRF(k=60) → Cross-Encoder 精排
             </p>
-            <pre className="mt-2 overflow-x-auto rounded bg-slate-900 p-2.5 font-mono text-[10px] text-blue-100">
+            <pre className="code-surface mt-2 overflow-x-auto p-2.5 font-mono text-[10px]">
               {currentJd.queryPlanSummary.sqlTemplate}
             </pre>
-            <div className="mt-2 font-mono text-[10px] text-slate-600">
+            <div className="mt-2 font-mono text-[10px] text-[#646A73]">
               实时参数：edu &gt;= &quot;{minEdu}&quot; · years &gt;= {minYears} · skills @&gt;{' '}
               {JSON.stringify(requiredSkills)}
             </div>

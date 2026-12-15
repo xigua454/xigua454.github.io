@@ -25,29 +25,29 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2329]/30 p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`${candidate.name} 简历原件预览`}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#E5E6EB] bg-[#F5F6F8]"
       >
         {/* PDF Viewer Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E6EB] bg-white px-5 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-600">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent-tint)] text-[var(--accent)]">
               <FileText className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-900">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#1F2329]">
                 <span>{candidate.name} · 简历原件预览</span>
                 <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
                   {candidate.resumeDoc.docVersion}
                 </span>
               </div>
-              <div className="truncate font-mono text-[10px] text-slate-500">
+              <div className="truncate font-mono text-[10px] text-[#646A73]">
                 {candidate.resumeDoc.minioKey} · {candidate.resumeDoc.parsedBy}
               </div>
             </div>
@@ -56,7 +56,7 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="shrink-0 rounded-md p-1.5 text-[#8F959E] transition-colors hover:bg-[#F5F6F8] hover:text-[#4E5358]"
             aria-label="关闭原件预览"
           >
             <X className="h-4 w-4" />
@@ -68,20 +68,20 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
           {candidate.resumeDoc.pages.map((page) => (
             <div
               key={page.pageNumber}
-              className="mx-auto max-w-[680px] rounded-md border border-slate-300 bg-white p-6 shadow-sm sm:p-8"
+              className="mx-auto max-w-[680px] rounded-md border border-[#D0D3D6] bg-white p-6 shadow-sm sm:p-8"
             >
               {/* Page 1 Resume Header */}
               {page.pageNumber === 1 ? (
-                <div className="border-b-2 border-slate-800 pb-4">
+                <div className="border-b-2 border-[#1F2329] pb-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                    <h2 className="text-xl font-semibold tracking-tight text-[#1F2329]">
                       {candidate.name}
                     </h2>
-                    <span className="font-mono text-xs font-medium text-blue-700">
+                    <span className="font-mono text-xs font-medium text-[var(--accent)]">
                       {candidate.title}
                     </span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#646A73]">
                     <span>城市：{candidate.city}</span>
                     <span>
                       学历：{candidate.education} · {candidate.school}
@@ -92,7 +92,7 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
                     {candidate.skills.map((sk) => (
                       <span
                         key={sk}
-                        className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-700"
+                        className="rounded border border-[#E5E6EB] bg-[#F7F8FA] px-2 py-0.5 font-mono text-[10px] text-[#4E5358]"
                       >
                         {sk}
                       </span>
@@ -100,7 +100,7 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-2 text-[11px] text-slate-400">
+                <div className="mb-4 flex items-center justify-between border-b border-[#E5E6EB] pb-2 text-[11px] text-[#8F959E]">
                   <span>{candidate.name} · 个人简历（续）</span>
                   <span className="font-mono">
                     Page {page.pageNumber} / {candidate.resumeDoc.totalPages}
@@ -131,19 +131,19 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
                         isFocused
                           ? isConflict
                             ? 'border-rose-500 bg-rose-50/70 ring-2 ring-rose-200'
-                            : 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-200'
+                            : 'border-[var(--accent)] bg-[var(--accent-tint)] ring-2 ring-[var(--accent-line)]'
                           : isConflict
                             ? 'border-rose-200 bg-rose-50/25 hover:border-rose-300'
-                            : 'border-transparent hover:border-slate-200 hover:bg-slate-50/70'
+                            : 'border-transparent hover:border-[#E5E6EB] hover:bg-[#F7F8FA]'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-xs font-bold text-slate-900">{chunk.section}</h4>
-                        <span className="font-mono text-[10px] text-slate-400">
+                        <h4 className="text-xs font-semibold text-[#1F2329]">{chunk.section}</h4>
+                        <span className="font-mono text-[10px] text-[#8F959E]">
                           {chunk.chunkId} · bbox[{chunk.bbox.join(',')}]
                         </span>
                       </div>
-                      <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                      <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#4E5358]">
                         {chunk.text}
                       </p>
 
@@ -173,7 +173,7 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
                 })}
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-3 font-mono text-[10px] text-slate-400">
+              <div className="mt-6 flex items-center justify-between border-t border-[#E5E6EB] pt-3 font-mono text-[10px] text-[#8F959E]">
                 <span>SHA-256: {candidate.resumeDoc.sha256}</span>
                 <span>
                   PAGE {page.pageNumber} / {candidate.resumeDoc.totalPages}
