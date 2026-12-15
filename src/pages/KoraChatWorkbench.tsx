@@ -1,21 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookMarked,
   Bot,
   BrainCircuit,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CopyCheck,
   FileText,
   FileUp,
-  GitBranch,
   Globe,
   Link2,
   MessageSquare,
   Pin,
   RotateCcw,
   Send,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -28,6 +28,11 @@ import {
   type KoraEvidence,
   type KoraMessage,
 } from '../data/koraChatData';
+import {
+  ArchDrawerTrigger,
+  ArchSpecDrawer,
+  MobileTabCapsule,
+} from '../components/EnterpriseUi';
 
 export const KoraChatWorkbench: React.FC = () => {
   const [mobileTab, setMobileTab] = useState<'chat' | 'docs' | 'trace'>('chat');
@@ -36,12 +41,18 @@ export const KoraChatWorkbench: React.FC = () => {
   const [messages, setMessages] = useState<KoraMessage[]>(INITIAL_KORA_MESSAGES);
   const [inputValue, setInputValue] = useState('');
 
-  // Right panel state
+  // Auto-scroll chat container ref & mount tracker
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
+  const isFirstRenderRef = useRef<boolean>(true);
+
+  // Right panel state & collapsible sections
   const [rightTab, setRightTab] = useState<'evidence' | 'memory'>('evidence');
   const [selectedMsgId, setSelectedMsgId] = useState<string>('msg-init-4');
   const [activeEvidenceIdx, setActiveEvidenceIdx] = useState<number | null>(1);
+  const [showRewriteDetail, setShowRewriteDetail] = useState<boolean>(false);
+  const [showContextBudget, setShowContextBudget] = useState<boolean>(false);
 
-  // Three-tier memory state
+  // Session memory state
   const [facts, setFacts] = useState<Record<string, string>>({
     订单号: 'ORD-20261214-8821',
     收货地址: '北京市海淀区中关村大街1号',
@@ -49,12 +60,13 @@ export const KoraChatWorkbench: React.FC = () => {
   });
   const [turnsSinceSummary, setTurnsSinceSummary] = useState<number>(4);
   const [incrementalSummary, setIncrementalSummary] = useState<string>(
-    '【历史增量摘要 #1】用户已核对订单 ORD-20261214-8821 运输状态，明确关注生鲜水果签收破损赔付规则，暂未发起退单。',
+    '客户已查询订单 ORD-20261214-8821 干线物流状态，重点咨询生鲜水果签收破损赔付规则，暂未发起退单。',
   );
   const [summaryVersion, setSummaryVersion] = useState<number>(1);
 
-  // Doc upload modal (MD5 dedup demo)
+  // Modals & Drawers
   const [docModalOpen, setDocModalOpen] = useState(false);
+  const [archDrawerOpen, setArchDrawerOpen] = useState(false);
   const [newDocTitle, setNewDocTitle] = useState('2026_跨境保税退税规范.pdf');
   const [newDocType, setNewDocType] = useState<'PDF' | 'URL'>('PDF');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -63,6 +75,20 @@ export const KoraChatWorkbench: React.FC = () => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg((curr) => (curr === msg ? null : curr)), 3200);
   };
+
+  // Fix: Automatically scroll chat thread container to bottom when new messages arrive
+  useEffect(() => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+    const smooth = !isFirstRenderRef.current;
+    isFirstRenderRef.current = false;
+    requestAnimationFrame(() => {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    });
+  }, [messages.length]);
 
   const pinnedDoc = useMemo(
     () => docs.find((d) => d.id === pinnedDocId) ?? null,
@@ -113,16 +139,15 @@ export const KoraChatWorkbench: React.FC = () => {
       });
     }
 
-    // Increment 12-turn summary counter
     setTurnsSinceSummary((prev) => {
       const next = prev + 2;
       if (next >= 12) {
         setSummaryVersion((v) => v + 1);
         setIncrementalSummary(
           (old) =>
-            `${old} → 合并最近 12 条消息：最新状态围绕「${trimmed.slice(0, 18)}」，已保留订单号与地址等关键事实。`,
+            `${old} 近期新增诉求围绕「${trimmed.slice(0, 18)}」，已同步锁定订单与收货信息。`,
         );
-        showToast('已达到 12 条消息阈值：自动触发增量摘要合并，防止上下文溢出');
+        showToast('会话已满 12 条消息：自动归档历史摘要，保持上下文响应流畅');
         return 2;
       }
       return next;
@@ -131,26 +156,26 @@ export const KoraChatWorkbench: React.FC = () => {
     setInputValue('');
   };
 
-  const handleSimulate12TurnSummary = () => {
+  const handleArchiveSummary = () => {
     setSummaryVersion((v) => v + 1);
     setTurnsSinceSummary(2);
     setIncrementalSummary(
-      `【历史增量摘要 #${summaryVersion + 1}】已将前 12 条历史对话压缩合并（Token 占用降低约 62%），核心事实「订单号=${facts['订单号'] ?? '无'}」「收货地址=${facts['收货地址'] ?? '无'}」已持久化保留。`,
+      `[摘要归档 v${summaryVersion + 1}] 已合并近期多轮对话，关键客户信息（订单号：${
+        facts['订单号'] ?? '无'
+      }，收货地址：${facts['收货地址'] ?? '无'}）已持久化保留。`,
     );
     setRightTab('memory');
-    showToast('已模拟触发第 12 条消息阈值：增量摘要合并完成，Token 占用下降');
+    showToast('已生成当前会话摘要并压缩历史上下文');
   };
 
-  const handleIngestDoc = (duplicateDemo: boolean) => {
-    if (duplicateDemo) {
+  const handleIngestDoc = (verifyExisting: boolean) => {
+    if (verifyExisting) {
       const target = docs[0];
       setDocs((prev) =>
         prev.map((d) => (d.id === target.id ? { ...d, reusedCount: d.reusedCount + 1 } : d)),
       );
       setDocModalOpen(false);
-      showToast(
-        `MD5 命中复用（${target.md5}）：《${target.title}》二次提问免重建索引，耗时 0ms`,
-      );
+      showToast(`文档指纹命中（${target.md5}）：《${target.title}》直接复用既有知识索引`);
       return;
     }
 
@@ -161,7 +186,7 @@ export const KoraChatWorkbench: React.FC = () => {
         prev.map((d) => (d.id === dup.id ? { ...d, reusedCount: d.reusedCount + 1 } : d)),
       );
       setDocModalOpen(false);
-      showToast(`检测到相同文档 MD5（${dup.md5}），已直接复用已有 Milvus 索引`);
+      showToast(`检测到一致文档指纹（${dup.md5}），已直接关联既有索引`);
       return;
     }
 
@@ -173,21 +198,21 @@ export const KoraChatWorkbench: React.FC = () => {
       md5: hash,
       chunkCount: 31,
       reusedCount: 0,
-      indexedAt: '刚刚入库',
+      indexedAt: '刚刚同步',
     };
     setDocs((prev) => [created, ...prev]);
     setPinnedDocId(created.id);
     setDocModalOpen(false);
-    showToast(`已完成「${title}」解析切块与 Milvus 索引（MD5: ${hash}）`);
+    showToast(`已完成《${title}》文档解析与知识库上架`);
   };
 
-  const handleResetChat = () => {
+  const handleNewSession = () => {
     setMessages(INITIAL_KORA_MESSAGES);
     setSelectedMsgId('msg-init-4');
     setActiveEvidenceIdx(1);
     setTurnsSinceSummary(4);
     setPinnedDocId(null);
-    showToast('已重置 Kora 示例多轮会话');
+    showToast('已开启新客服会话');
   };
 
   const handleClickCitation = (msgId: string, idx: number) => {
@@ -197,7 +222,6 @@ export const KoraChatWorkbench: React.FC = () => {
     setMobileTab('trace');
   };
 
-  // Render message content with clickable [1][2] badges and **bold** spans
   const renderRichContent = (msg: KoraMessage) => {
     const parts = msg.content.split(/(\[\d+\]|\*\*[^*]+\*\*)/g);
     return parts.map((part, i) => {
@@ -209,7 +233,10 @@ export const KoraChatWorkbench: React.FC = () => {
           <button
             key={`${msg.id}-c-${i}`}
             type="button"
-            onClick={() => handleClickCitation(msg.id, idx)}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleClickCitation(msg.id, idx);
+            }}
             className={`mx-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold transition-colors ${
               isCurrent
                 ? 'bg-blue-600 text-white'
@@ -243,51 +270,26 @@ export const KoraChatWorkbench: React.FC = () => {
       )}
 
       {/* Mobile Sticky 3-Tab Capsule Bar */}
-      <div className="sticky top-[92px] z-30 -mx-4 mb-3 border-b border-slate-200/80 bg-[#F8FAFC]/95 px-4 py-2 backdrop-blur-sm lg:hidden">
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-          {(
-            [
-              { id: 'chat', label: '智能对话' },
-              { id: 'docs', label: `知识库 (${docs.length})` },
-              { id: 'trace', label: '溯源与记忆' },
-            ] as const
-          ).map((t) => {
-            const active = mobileTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setMobileTab(t.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <MobileTabCapsule
+        tabs={[
+          { id: 'chat', label: '智能对话' },
+          { id: 'docs', label: `知识库 (${docs.length})` },
+          { id: 'trace', label: '溯源与状态' },
+        ]}
+        activeTab={mobileTab}
+        onSelect={setMobileTab}
+      />
 
-      {/* Top Architecture Bar */}
-      <section
-        className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
-          mobileTab === 'docs' ? 'block' : 'hidden lg:block'
-        }`}
-      >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Clean Enterprise Service Header */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-blue-700">
-              <GitBranch className="h-3.5 w-3.5" />
-              <span>LangGraph StateGraph 双路统一编排</span>
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white">
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>Kora 智能客服坐席台</span>
             </span>
-            <span className="font-mono text-[11px] text-slate-600">
-              四层架构（共享 / 对话 / RAG / 编排）· 单轮端到端延迟 1.3–2.1s
+            <span className="text-xs text-slate-600">
+              当前工单关联：<strong className="font-mono text-slate-900">{facts['订单号']}</strong>
             </span>
           </div>
 
@@ -298,33 +300,35 @@ export const KoraChatWorkbench: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
               <FileUp className="h-3.5 w-3.5 text-emerald-600" />
-              <span>+ 接入文档 (MD5 去重)</span>
+              <span>+ 导入知识文档</span>
             </button>
 
             <button
               type="button"
-              onClick={handleSimulate12TurnSummary}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+              onClick={handleArchiveSummary}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <BrainCircuit className="h-3.5 w-3.5" />
-              <span>模拟触发 12 轮增量摘要</span>
+              <BrainCircuit className="h-3.5 w-3.5 text-blue-600" />
+              <span>生成会话摘要</span>
             </button>
 
             <button
               type="button"
-              onClick={handleResetChat}
+              onClick={handleNewSession}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>重置会话</span>
+              <span>新建会话</span>
             </button>
+
+            <ArchDrawerTrigger onClick={() => setArchDrawerOpen(true)} />
           </div>
         </div>
       </section>
 
-      {/* Main 3-Column Workbench */}
+      {/* Main 3-Column Enterprise Workbench (Single-Page Scrollable Chat + Tabbed Side Panels) */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Knowledge Document Pool (MD5 Reuse + Explicit pdf_source) */}
+        {/* Left: Knowledge Document Pool */}
         <aside
           className={`min-w-0 space-y-4 lg:col-span-3 ${
             mobileTab === 'docs' ? 'block' : 'hidden lg:block'
@@ -334,12 +338,12 @@ export const KoraChatWorkbench: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                 <BookMarked className="h-4 w-4 text-blue-600" />
-                <span>知识文档库（PDF / URL）</span>
+                <span>生效知识文档库</span>
               </div>
               <span className="font-mono text-[11px] text-slate-400">{docs.length} 份</span>
             </div>
             <p className="mt-1 text-[11px] text-slate-500">
-              点击图钉可将该文档设为显式上下文 <code className="text-blue-700">pdf_source</code>（一级意图直达 RAG）。
+              点击图钉可锁定当前会话优先参考的业务规范文档。
             </p>
 
             <div className="mt-3 space-y-2.5">
@@ -351,7 +355,7 @@ export const KoraChatWorkbench: React.FC = () => {
                     className={`rounded-lg border p-3 text-xs transition-colors ${
                       isPinned
                         ? 'border-blue-500 bg-blue-50/40 ring-1 ring-blue-500/20'
-                        : 'border-slate-200 bg-white'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -366,16 +370,16 @@ export const KoraChatWorkbench: React.FC = () => {
                             {doc.title}
                           </span>
                         </div>
-                        <div className="mt-1 font-mono text-[10px] text-slate-500">
-                          MD5: {doc.md5}
+                        <div className="mt-1 text-[10px] text-slate-400">
+                          更新于 {doc.indexedAt} · {doc.chunkCount} 条款片段
                         </div>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => setPinnedDocId(isPinned ? null : doc.id)}
-                        title={isPinned ? '取消绑定 pdf_source' : '设为显式 pdf_source'}
-                        className={`shrink-0 rounded p-1 transition-colors ${
+                        title={isPinned ? '取消指定文档' : '指定为当前参考文档'}
+                        className={`shrink-0 rounded p-1.5 transition-colors ${
                           isPinned
                             ? 'bg-blue-600 text-white'
                             : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -385,12 +389,14 @@ export const KoraChatWorkbench: React.FC = () => {
                       </button>
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] text-slate-500">
-                      <span>{doc.chunkCount} Chunks</span>
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono font-medium text-emerald-700">
-                        MD5 复用 {doc.reusedCount} 次
-                      </span>
-                    </div>
+                    {doc.reusedCount > 0 && (
+                      <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] text-slate-500">
+                        <span className="font-mono text-slate-400">指纹 {doc.md5.slice(0, 8)}</span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">
+                          索引命中 {doc.reusedCount} 次
+                        </span>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -398,7 +404,7 @@ export const KoraChatWorkbench: React.FC = () => {
           </div>
         </aside>
 
-        {/* Center: Multi-Turn Chat Stream & Dual-Track Routing */}
+        {/* Center: Primary Single-Page Auto-Scrolling Chat Stream */}
         <section
           className={`min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-5 ${
             mobileTab === 'chat' ? 'flex' : 'hidden lg:flex'
@@ -406,21 +412,24 @@ export const KoraChatWorkbench: React.FC = () => {
         >
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-blue-600" />
-              <span className="text-sm font-bold text-slate-900">多轮对话与意图分流工作台</span>
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="text-sm font-bold text-slate-900">客户服务对话窗口</span>
             </div>
             {pinnedDoc ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-blue-200">
                 <Pin className="h-3 w-3" />
-                <span className="max-w-[140px] truncate">已锁定：{pinnedDoc.title}</span>
+                <span className="max-w-[150px] truncate">限定文档：{pinnedDoc.title}</span>
               </span>
             ) : (
-              <span className="text-[11px] text-slate-500">三级意图自动路由</span>
+              <span className="text-[11px] text-slate-400">订单服务与知识库协同响应</span>
             )}
           </div>
 
-          {/* Chat Thread */}
-          <div className="max-h-[520px] flex-1 space-y-4 overflow-y-auto p-4">
+          {/* Chat Thread with Ref Auto-Scroll */}
+          <div
+            ref={chatContainerRef}
+            className="h-[460px] space-y-3.5 overflow-y-auto p-4 sm:h-[520px]"
+          >
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
               const isSelected = selectedMsgId === msg.id;
@@ -431,7 +440,7 @@ export const KoraChatWorkbench: React.FC = () => {
                   className={`flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
                   {!isUser && (
-                    <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
                       <Bot className="h-4 w-4" />
                     </span>
                   )}
@@ -443,43 +452,52 @@ export const KoraChatWorkbench: React.FC = () => {
                         setActiveEvidenceIdx(msg.evidences?.[0]?.index ?? null);
                       }
                     }}
-                    className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                    className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
                       isUser
                         ? 'bg-slate-900 text-white'
                         : `cursor-pointer border transition-all ${
                             isSelected
-                              ? 'border-blue-400 bg-blue-50/35 ring-1 ring-blue-200'
-                              : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                              ? 'border-blue-300 bg-blue-50/25 ring-1 ring-blue-100'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
                           }`
                     }`}
                   >
-                    {!isUser && msg.route && (
-                      <div className="mb-1.5 flex flex-wrap items-center gap-1.5 border-b border-slate-200/80 pb-1.5 text-[10px]">
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-semibold ${
-                            msg.route === 'RAG 文档流'
-                              ? 'bg-blue-100 text-blue-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {msg.route}
-                        </span>
-                        <span className="rounded bg-white px-1.5 py-0.5 font-medium text-slate-600 ring-1 ring-slate-200">
-                          {msg.intentTier}
-                        </span>
-                        <span className="ml-auto font-mono text-slate-400 tabular-nums">
-                          {msg.latencySec?.toFixed(2)}s
-                        </span>
-                      </div>
-                    )}
-
+                    {/* Primary Visual Focus: Message Content First */}
                     <div className={isUser ? 'text-white' : 'text-slate-800'}>
                       {isUser ? msg.content : renderRichContent(msg)}
                     </div>
+
+                    {/* Subdued Secondary Footer Metadata */}
+                    {!isUser && msg.route && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[10px] text-slate-400">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              msg.route === 'RAG 文档流' ? 'bg-blue-500' : 'bg-emerald-500'
+                            }`}
+                          />
+                          <span>{msg.route === 'RAG 文档流' ? '知识条款答复' : '订单服务受理'}</span>
+                          <span>·</span>
+                          <span className="font-mono">{msg.timestamp}</span>
+                        </div>
+                        {msg.evidences && msg.evidences.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleClickCitation(msg.id, msg.evidences?.[0]?.index ?? 1);
+                            }}
+                            className="shrink-0 whitespace-nowrap font-medium text-blue-600 hover:underline"
+                          >
+                            引用条款 ({msg.evidences.length})
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {isUser && (
-                    <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700">
                       <User className="h-4 w-4" />
                     </span>
                   )}
@@ -488,7 +506,7 @@ export const KoraChatWorkbench: React.FC = () => {
             })}
           </div>
 
-          {/* Quick Prompts + Input */}
+          {/* Quick Service Prompts + Input */}
           <div className="border-t border-slate-200 bg-slate-50/70 p-3.5">
             <div className="mb-2.5 flex flex-wrap gap-1.5">
               {KORA_QUICK_PROMPTS.map((qp) => (
@@ -498,7 +516,6 @@ export const KoraChatWorkbench: React.FC = () => {
                   onClick={() => sendMessage(qp.prompt)}
                   className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                 >
-                  <Sparkles className="h-3 w-3 text-blue-600" />
                   <span>{qp.label}</span>
                 </button>
               ))}
@@ -515,12 +532,12 @@ export const KoraChatWorkbench: React.FC = () => {
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                placeholder="输入客服或售后政策问题（如：退货运费谁出 / 修改订单地址）..."
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
+                placeholder="输入客户咨询内容（如：退货运费谁承担 / 修改订单收货地址）..."
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>发送</span>
@@ -529,7 +546,7 @@ export const KoraChatWorkbench: React.FC = () => {
           </div>
         </section>
 
-        {/* Right: Evidence Rerank Cards & 3-Tier Memory Monitor */}
+        {/* Right: Tabbed & Collapsible Citation Evidence + Customer Session State */}
         <aside
           className={`min-w-0 lg:col-span-4 ${
             mobileTab === 'trace' ? 'block' : 'hidden lg:block'
@@ -548,8 +565,9 @@ export const KoraChatWorkbench: React.FC = () => {
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回对话</span>
               </button>
-              <span className="font-mono text-[11px] text-slate-500">溯源与记忆详情</span>
+              <span className="text-[11px] text-slate-500">引用依据与会话信息</span>
             </div>
+
             <div className="flex border-b border-slate-200 px-3 pt-2">
               <button
                 type="button"
@@ -561,7 +579,7 @@ export const KoraChatWorkbench: React.FC = () => {
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
-                <span>Evidence 溯源</span>
+                <span>引用条款溯源</span>
               </button>
               <button
                 type="button"
@@ -573,132 +591,140 @@ export const KoraChatWorkbench: React.FC = () => {
                 }`}
               >
                 <BrainCircuit className="h-3.5 w-3.5" />
-                <span>三级记忆监控</span>
+                <span>客户画像与摘要</span>
               </button>
             </div>
 
             {rightTab === 'evidence' ? (
               <div className="space-y-3 p-4 text-xs">
-                {selectedAssistantMsg?.rewrittenQuery && (
-                  <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3">
-                    <div className="text-[11px] font-semibold text-blue-900">
-                      查询改写（指代消解独立检索式）
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-700">
-                      {selectedAssistantMsg.rewrittenQuery}
-                    </p>
-                  </div>
-                )}
-
                 {selectedAssistantMsg?.evidences && selectedAssistantMsg.evidences.length > 0 ? (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Milvus 召回 Top-10 → LLM 批量精排 Top-4</span>
-                      <span className="font-mono">可溯源片段</span>
+                  <>
+                    <div className="space-y-2.5">
+                      {selectedAssistantMsg.evidences.map((ev: KoraEvidence) => {
+                        const active = activeEvidenceIdx === ev.index;
+                        return (
+                          <div
+                            key={ev.index}
+                            onClick={() => setActiveEvidenceIdx(ev.index)}
+                            className={`cursor-pointer rounded-lg border p-3 transition-all ${
+                              active
+                                ? 'border-blue-500 bg-blue-50/40 ring-1 ring-blue-200'
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-slate-900">
+                                <span className="rounded bg-blue-600 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                                  [{ev.index}]
+                                </span>
+                                <span className="truncate">{ev.docTitle}</span>
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                                第 {ev.page} 页
+                              </span>
+                            </div>
+
+                            <p className="mt-2 leading-relaxed text-slate-700">{ev.quote}</p>
+
+                            <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 font-mono text-[10px] text-slate-400 tabular-nums">
+                              <span>相关性评分</span>
+                              <span className="font-semibold text-emerald-700">
+                                {(ev.rerankScore * 100).toFixed(0)}% 匹配
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    {selectedAssistantMsg.evidences.map((ev: KoraEvidence) => {
-                      const active = activeEvidenceIdx === ev.index;
-                      return (
-                        <div
-                          key={ev.index}
-                          onClick={() => setActiveEvidenceIdx(ev.index)}
-                          className={`cursor-pointer rounded-lg border p-3 transition-all ${
-                            active
-                              ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-200'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
-                          }`}
+                    {/* Collapsible Secondary Retrieval Detail */}
+                    {selectedAssistantMsg.rewrittenQuery && (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50/70">
+                        <button
+                          type="button"
+                          onClick={() => setShowRewriteDetail((v) => !v)}
+                          className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-medium text-slate-600 hover:text-slate-900"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-                              <span className="rounded bg-blue-600 px-1.5 py-0.5 font-mono text-[10px] text-white">
-                                [{ev.index}]
-                              </span>
-                              <span className="truncate">{ev.docTitle}</span>
-                            </span>
-                            <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                              P{ev.page}
-                            </span>
+                          <span>查看检索词改写详情</span>
+                          {showRewriteDetail ? (
+                            <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                        </button>
+                        {showRewriteDetail && (
+                          <div className="border-t border-slate-200/80 px-3 py-2 text-[11px] text-slate-600">
+                            {selectedAssistantMsg.rewrittenQuery}
                           </div>
-
-                          <p className="mt-2 leading-relaxed text-slate-700">{ev.quote}</p>
-
-                          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 font-mono text-[10px] text-slate-500 tabular-nums">
-                            <span>初排向量分：{ev.vectorScore.toFixed(2)}</span>
-                            <span className="font-semibold text-emerald-700">
-                              LLM 精排分：{ev.rerankScore.toFixed(2)}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        )}
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-slate-500">
-                    当前选中的回复属于「规则客服流」（订单/地址/转人工），未触发 RAG 知识文档检索。点击带有蓝色 [1][2] 角标的回复可查看溯源。
+                    当前回复为订单业务办理（查物流/改地址/转人工），未引用文档条款。点击带 [1][2] 角标的回复可核对政策原文。
                   </div>
                 )}
               </div>
             ) : (
-              <div className="space-y-4 p-4 text-xs">
-                {/* Tier 1: Key Facts */}
+              <div className="space-y-3.5 p-4 text-xs">
+                {/* Primary: Customer Entities */}
                 <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-                  <div className="font-semibold text-slate-900">
-                    1. 关键因素层（核心业务实体持久化）
-                  </div>
+                  <div className="font-semibold text-slate-900">当前会话识别要素</div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {Object.entries(facts).map(([k, v]) => (
                       <span
                         key={k}
-                        className="rounded-md border border-blue-200 bg-white px-2 py-1 text-[11px]"
+                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px]"
                       >
-                        <strong className="text-blue-700">{k}：</strong>
-                        <span className="text-slate-800">{v}</span>
+                        <strong className="text-slate-500">{k}：</strong>
+                        <span className="font-medium text-slate-900">{v}</span>
                       </span>
                     ))}
                   </div>
                 </div>
 
-                {/* Tier 2: Incremental Summary */}
+                {/* Secondary: Conversation Summary */}
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900">
-                      2. 增量摘要层（每 12 条触发合并）
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-blue-700 tabular-nums">
-                      {turnsSinceSummary} / 12 消息
-                    </span>
+                    <span className="font-semibold text-slate-900">会话诉求摘要</span>
+                    <span className="font-mono text-[10px] text-slate-400">v{summaryVersion}</span>
                   </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-blue-600 transition-all"
-                      style={{ width: `${Math.round((turnsSinceSummary / 12) * 100)}%` }}
-                    />
-                  </div>
-                  <p className="mt-2.5 rounded bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-700">
+                  <p className="mt-2 rounded bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-700">
                     {incrementalSummary}
                   </p>
                 </div>
 
-                {/* Tier 3: Recent Window Budget */}
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900">
-                      3. 近期消息窗口（防上下文溢出控制）
-                    </span>
-                    <span className="font-mono text-[11px] text-emerald-700 tabular-nums">
-                      Token 占用 {tokenUsagePct}%
-                    </span>
-                  </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-all"
-                      style={{ width: `${tokenUsagePct}%` }}
-                    />
-                  </div>
-                  <p className="mt-1.5 text-[11px] text-slate-500">
-                    组装顺序：核心事实 → 增量摘要（v{summaryVersion}）→ 近期消息窗口，严格控制上下文长度。
-                  </p>
+                {/* Collapsible Tertiary Technical State */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50/60">
+                  <button
+                    type="button"
+                    onClick={() => setShowContextBudget((v) => !v)}
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    <span>上下文窗口容量监控（{tokenUsagePct}%）</span>
+                    {showContextBudget ? (
+                      <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                    )}
+                  </button>
+                  {showContextBudget && (
+                    <div className="space-y-2 border-t border-slate-200/80 px-3 py-2.5 text-[11px] text-slate-600">
+                      <div className="flex items-center justify-between">
+                        <span>距下次自动归档</span>
+                        <span className="font-mono font-semibold text-blue-700">
+                          {turnsSinceSummary} / 12 条消息
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full bg-blue-600 transition-all"
+                          style={{ width: `${tokenUsagePct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -706,14 +732,46 @@ export const KoraChatWorkbench: React.FC = () => {
         </aside>
       </div>
 
-      {/* Document Ingest & MD5 Dedup Modal */}
+      {/* System Architecture & Benchmark Drawer */}
+      <ArchSpecDrawer
+        open={archDrawerOpen}
+        onClose={() => setArchDrawerOpen(false)}
+        title="Kora 智能客服平台 · 架构与性能指标"
+        subtitle="LangGraph StateGraph 双路编排 + 三级记忆防溢出架构"
+        metrics={[
+          { value: '1.3–2.1s', label: '单轮端到端响应延迟', note: '含改写、召回、精排与上下文组装' },
+          { value: 'Top-10→4', label: '双阶段检索精排漏斗', note: 'Milvus 向量初排 + LLM 批量打分精排' },
+          { value: '12 条/次', label: '增量摘要触发阈值', note: '上下文 Token 占用平均降低约 62%' },
+          { value: '0ms 复用', label: '文档 MD5 指纹去重', note: '重复文档免切块与免重建向量索引' },
+        ]}
+        sections={[
+          {
+            title: '四层架构与三级意图分流',
+            badge: 'LangGraph StateGraph',
+            items: [
+              '按共享层 / 对话层 / RAG 层 / 编排层解耦，conditional_edges 统一调度规则客服流与知识文档流',
+              '三级意图识别：显式绑定文档（pdf_source）→ 高确定性订单/投诉规则命中 → LLM 语义路由，支持单节点降级',
+            ],
+          },
+          {
+            title: '三级记忆管理与可溯源 Evidence',
+            badge: 'Memory + RAG',
+            items: [
+              '按「核心事实层 → 增量摘要层 → 近期消息窗口」顺序组装 Prompt，长会话不丢失订单号与地址',
+              '所有政策答复附带原文摘录、页码与双阶段匹配得分，降低客服退赔承诺幻觉',
+            ],
+          },
+        ]}
+      />
+
+      {/* Document Import & Fingerprint Deduplication Modal */}
       {docModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <Link2 className="h-4 w-4 text-blue-600" />
-                <h3 className="text-sm font-bold text-slate-900">接入知识文档（MD5 指纹去重）</h3>
+                <h3 className="text-sm font-bold text-slate-900">导入业务知识文档</h3>
               </div>
               <button
                 type="button"
@@ -726,7 +784,7 @@ export const KoraChatWorkbench: React.FC = () => {
 
             <div className="space-y-3 p-5 text-xs">
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">来源类型</label>
+                <label className="mb-1 block font-semibold text-slate-700">文档载体</label>
                 <div className="flex gap-2">
                   {(['PDF', 'URL'] as const).map((t) => (
                     <button
@@ -746,7 +804,7 @@ export const KoraChatWorkbench: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">文档名或 URL</label>
+                <label className="mb-1 block font-semibold text-slate-700">文档名称或链接</label>
                 <input
                   type="text"
                   value={newDocTitle}
@@ -755,18 +813,18 @@ export const KoraChatWorkbench: React.FC = () => {
                 />
               </div>
 
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-[11px] text-emerald-900">
-                <div className="font-semibold">验证 MD5 二次提问免重建</div>
-                <p className="mt-0.5 text-emerald-800">
-                  对相同文件计算 MD5，若已存在则跳过切块与 Embedding，0ms 直接复用 Milvus 索引。
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700">
+                <div className="font-semibold text-slate-900">内容指纹去重机制</div>
+                <p className="mt-0.5 text-slate-500">
+                  导入时自动校验文件指纹，若与在库规范一致则直接关联已有向量索引，避免重复切块入库。
                 </p>
                 <button
                   type="button"
                   onClick={() => handleIngestDoc(true)}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  <CopyCheck className="h-3.5 w-3.5" />
-                  <span>模拟重复上传验证 MD5 复用</span>
+                  <CopyCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>校验已有文档指纹</span>
                 </button>
               </div>
             </div>
@@ -784,7 +842,7 @@ export const KoraChatWorkbench: React.FC = () => {
                 onClick={() => handleIngestDoc(false)}
                 className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
               >
-                解析并建立索引
+                解析并上架
               </button>
             </div>
           </div>

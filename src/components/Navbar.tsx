@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Cpu, Github, Sparkles } from 'lucide-react';
+import { Cpu, Github } from 'lucide-react';
 
 export type RoutePath = '/' | '/talent-eval' | '/ops-query' | '/kora-chat';
 
@@ -8,22 +8,23 @@ interface NavbarProps {
   onNavigate: (route: RoutePath) => void;
 }
 
-const NAV_ITEMS: { path: RoutePath; label: string; tag?: string }[] = [
-  { path: '/', label: '作品集首页' },
-  { path: '/talent-eval', label: '智聘人才决策', tag: 'Live' },
-  { path: '/ops-query', label: 'OpsQuery 运维数问', tag: 'Live' },
-  { path: '/kora-chat', label: 'Kora 智能客服', tag: 'Live' },
+const NAV_ITEMS: { path: RoutePath; label: string }[] = [
+  { path: '/', label: '平台总览' },
+  { path: '/talent-eval', label: '智聘人才决策' },
+  { path: '/ops-query', label: 'OpsQuery 运维数问' },
+  { path: '/kora-chat', label: 'Kora 智能客服' },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
+  const mobileNavRef = useRef<HTMLElement | null>(null);
   const activeMobileTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    activeMobileTabRef.current?.scrollIntoView({
-      behavior: 'smooth',
-      inline: 'center',
-      block: 'nearest',
-    });
+    const nav = mobileNavRef.current;
+    const btn = activeMobileTabRef.current;
+    if (!nav || !btn) return;
+    const targetLeft = btn.offsetLeft - nav.clientWidth / 2 + btn.clientWidth / 2;
+    nav.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
   }, [currentRoute]);
 
   return (
@@ -41,11 +42,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
             <span className="flex min-w-0 flex-col leading-snug">
               <span className="truncate text-sm font-semibold tracking-tight text-slate-900">
                 xigua454 <span className="font-normal text-slate-400">·</span>{' '}
-                <span className="md:hidden">AI Agent</span>
-                <span className="hidden md:inline">Agent Portfolio</span>
+                <span className="md:hidden">AI Enterprise</span>
+                <span className="hidden md:inline">AI Enterprise Suite</span>
               </span>
               <span className="hidden text-[11px] text-slate-500 md:block">
-                AI Agent 应用开发 · 在线工程作品集
+                企业级 AI Agent 业务协同与智能决策平台
               </span>
             </span>
           </button>
@@ -65,17 +66,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
                   }`}
                 >
                   <span>{item.label}</span>
-                  {item.tag && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
-                        active
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                      }`}
-                    >
-                      {item.tag}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -83,17 +73,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <div
-            className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-700 sm:flex"
-            title="纯前端轻量 Mock 状态引擎驱动，零后端与 API 依赖，GitHub Pages 免费托管"
-          >
-            <Sparkles className="h-3 w-3 text-emerald-600" />
-            <span>Mock 引擎运行中 · 零 API 依赖</span>
+          <div className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 sm:flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>服务运行正常</span>
           </div>
-
-          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 sm:hidden">
-            DEMO
-          </span>
 
           <a
             href="https://github.com/xigua454"
@@ -109,6 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
 
       {/* Mobile horizontal scrollable single-line nav */}
       <nav
+        ref={mobileNavRef}
         aria-label="移动端页面导航"
         className="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap border-t border-slate-100 bg-white px-3 py-1.5 md:hidden"
       >

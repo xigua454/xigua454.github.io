@@ -73,27 +73,27 @@ export const INITIAL_KORA_DOCS: KnowledgeDoc[] = [
 export const KORA_QUICK_PROMPTS: KoraQuickPrompt[] = [
   {
     id: 'qp-order',
-    label: '查询订单与改地址（规则客服流）',
+    label: '查询订单与修改地址',
     prompt: '帮我查一下订单 ORD-20261214-8821 到哪了，顺便把收货地址改成北京市朝阳区望京SOHO T2',
-    badge: '规则客服流',
+    badge: '订单服务',
   },
   {
     id: 'qp-fresh-rag',
-    label: '生鲜破损退货时效（RAG 文档流）',
+    label: '生鲜破损退赔标准',
     prompt: '生鲜水果收到有磕碰烂果，它支持七天无理由退货吗？赔付标准怎么算？',
-    badge: 'RAG + 指代消解',
+    badge: '售后政策',
   },
   {
     id: 'qp-invoice',
-    label: '电子发票与运费险说明（RAG 文档流）',
+    label: '退货运费与会员免邮',
     prompt: '退货产生的寄回运费谁承担？会员有免运费额度吗？',
-    badge: 'RAG 文档流',
+    badge: '会员权益',
   },
   {
     id: 'qp-human',
-    label: '加急人工复核投诉（规则客服流）',
+    label: '投诉并转接人工专员',
     prompt: '我要投诉快递员未联系直接放驿站，需要转人工专员加急处理',
-    badge: '规则客服流',
+    badge: '人工专席',
   },
 ];
 

@@ -403,7 +403,7 @@ export const CANDIDATES: CandidateProfile[] = [
               {
                 chunkId: 'lz_c5',
                 page: 2,
-                quote: '在 320 条 Golden Dataset 上，候选人 Top-10 召回率达 92.6%，条件抽取准确率 94.2%，推荐结论引用支持率 96.3%，权限越权测试通过率 100%。',
+                quote: '在 320 条 Golden Dataset 上，候选人 Top-10 召回率达 92.6%，条件抽取准确率 94.2%，推荐结论引用支持率 96.3%，权限越权拦截率 100%。',
                 matchType: 'exact_continuous',
                 confidence: 0.97,
               },
@@ -483,7 +483,7 @@ export const CANDIDATES: CandidateProfile[] = [
               {
                 chunkId: 'lz_c5',
                 page: 2,
-                quote: '在 320 条 Golden Dataset 上，候选人 Top-10 召回率达 92.6%，权限越权测试通过率 100%。',
+                quote: '在 320 条 Golden Dataset 上，候选人 Top-10 召回率达 92.6%，权限越权拦截率 100%。',
                 matchType: 'exact_continuous',
                 confidence: 0.92,
               },
@@ -547,7 +547,7 @@ export const CANDIDATES: CandidateProfile[] = [
               section: '项目成果 · 评测与业务指标',
               bbox: [48, 168, 540, 246],
               highlightType: 'positive',
-              text: '• 业务收益与评测：服务 16 名 HR 与用人经理，处理 1,200 余份简历，初筛从 4-6 小时降至 30 分钟以内；在 320 条 Golden Dataset 上，候选人 Top-10 召回率达 92.6%，条件抽取准确率 94.2%，推荐结论引用支持率 96.3%，权限越权测试通过率 100%。',
+              text: '• 业务收益与评测：服务 16 名 HR 与用人经理，处理 1,200 余份简历，初筛从 4-6 小时降至 30 分钟以内；在 320 条 Golden Dataset 上，候选人 Top-10 召回率达 92.6%，条件抽取准确率 94.2%，推荐结论引用支持率 96.3%，权限越权拦截率 100%。',
             },
             {
               chunkId: 'lz_c6',
@@ -770,7 +770,7 @@ export const CANDIDATES: CandidateProfile[] = [
             {
               chunkId: 'zm_c4',
               page: 2,
-              section: '项目成果 · 问数样本测试',
+              section: '项目成果 · 问数样本回归验收',
               bbox: [48, 95, 540, 165],
               highlightType: 'neutral',
               text: '• 自建 50 条问答评测样本，覆盖单表查询、多表关联、时间聚合等类型，SQL 可执行率 92%、结果准确率 82%。',
@@ -973,7 +973,7 @@ export const CANDIDATES: CandidateProfile[] = [
         badge: '硬性不匹配',
         overallConfidence: 0.9,
         recommendation:
-          '算法与 LangGraph 工程素养极高，但累计实习与试点年限为 1.8 年（略低于 JD 默认 2 年门槛）。可通过顶部「演示 HITL 澄清」触发 Checkpoint 人工放宽口径重算。',
+          '算法与多智能体工程素养突出，累计深度实习与试点年限为 1.8 年（略低于岗位默认 2 年门槛）。可通过顶部「口径复核」确认实习年限折算策略后局部重算。',
         riskItems: ['工作/实习累计年限 1.8 年，低于默认硬性筛选阈值 2.0 年'],
         dimensions: [
           {

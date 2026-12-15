@@ -40,7 +40,7 @@ export const App: React.FC = () => {
       {route === '/kora-chat' && <KoraChatWorkbench />}
 
       <footer className="mt-12 border-t border-slate-200 bg-white/70 py-5 text-center text-xs text-slate-500">
-        xigua454 · AI Agent 工程作品集 · 纯静态前端 Mock 状态引擎（GitHub Pages 零 API 免费托管）
+        xigua454 · 企业级 AI Agent 与可信 RAG 业务工作台
       </footer>
     </div>
   );

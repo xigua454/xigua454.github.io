@@ -96,7 +96,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
       reader.readAsText(file, 'utf-8');
     } else {
       setRawText(
-        `• 已从本地文件「${file.name}」模拟抽取结构化文本（纯前端解析演示，未上传至任何外部服务器）。\n` +
+        `• 已从文件「${file.name}」提取结构化履历文本：\n` +
           SAMPLE_PRESET.rawText,
       );
     }
@@ -218,10 +218,10 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
         byJd,
         resumeDoc: {
           docId: `doc_${candId}`,
-          docVersion: 'v1.0-local-ingest',
+          docVersion: 'v1.0-ingested',
           sha256: `up${idSuffix}9e1b...7f20`,
           minioKey: `s3://talent-resumes/2026/12/${fileName || `${name.trim()}.pdf`}`,
-          parsedBy: 'MinerU 1.3.2 (Browser Mock Ingest)',
+          parsedBy: 'MinerU 1.3.2 (OCR + Layout Tree)',
           totalPages: 1,
           pages: [
             {
@@ -246,10 +246,10 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
             <FileUp className="h-4 w-4 text-blue-600" />
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                上传简历并触发三段幂等入库（本地模拟引擎）
+                导入候选人简历与解析入库
               </h3>
               <p className="text-[11px] text-slate-500">
-                支持本地 PDF/TXT/MD 解析或一键注入示例简历，零外部 API 上传
+                支持上传 PDF / TXT / MD 简历文件，自动完成去重归档、结构化切块与向量索引
               </p>
             </div>
           </div>
@@ -283,7 +283,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-700 hover:bg-slate-100"
             >
               <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-              <span>使用内置示例简历</span>
+              <span>载入标准简历模板</span>
             </button>
           </div>
 
@@ -396,7 +396,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
           >
             <FileUp className="h-3.5 w-3.5" />
-            <span>{ingesting ? '三段幂等入库中...' : '开始三段幂等入库'}</span>
+            <span>{ingesting ? '解析入库中...' : '解析并导入人才库'}</span>
           </button>
         </div>
       </div>

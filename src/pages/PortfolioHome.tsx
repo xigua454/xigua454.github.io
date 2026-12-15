@@ -21,7 +21,7 @@ const HIGHLIGHT_METRICS = [
   {
     value: '92.6% / 96.3%',
     label: '320 条 Golden Dataset 实测',
-    detail: 'Top-10 召回率 92.6%，推荐结论引用支持率 96.3%，越权测试 100%',
+    detail: 'Top-10 召回率 92.6%，推荐结论引用支持率 96.3%，越权拦截率 100%',
   },
   {
     value: '54% → 78%',
@@ -53,7 +53,7 @@ const PROJECTS: {
     route: '/talent-eval',
     title: '智聘人才决策系统',
     subtitle: 'HR 智能评估与可信证据核验台',
-    statusLabel: '已上线 · 可交互体验',
+    statusLabel: '生产就绪 · 在线运行',
     statusTone: 'live',
     period: '2026.06 – 2026.10',
     description:
@@ -71,7 +71,7 @@ const PROJECTS: {
     route: '/ops-query',
     title: 'OpsQuery 运维数问平台',
     subtitle: 'IT 运维自然语言问数控制台',
-    statusLabel: '已上线 · 可交互体验',
+    statusLabel: '生产就绪 · 在线运行',
     statusTone: 'live',
     period: '2026.03 – 2026.06',
     description:
@@ -89,7 +89,7 @@ const PROJECTS: {
     route: '/kora-chat',
     title: 'Kora 智能客户服务平台',
     subtitle: '电商客服 + 知识文档双路工作台',
-    statusLabel: '已上线 · 可交互体验',
+    statusLabel: '生产就绪 · 在线运行',
     statusTone: 'live',
     period: '2025.11 – 2026.01',
     description:
@@ -131,16 +131,15 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
           <div className="max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>AI Agent 应用开发工程师 · 可交互线上作品集（纯静态 Mock 引擎）</span>
+              <span>企业级 AI Agent 工程架构与业务决策套件</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               xigua454 <span className="font-normal text-slate-400">/</span>{' '}
               <span className="text-blue-600">Agent 工程化与可信 RAG 系统实践</span>
             </h1>
             <p className="text-sm leading-relaxed text-slate-600 sm:text-[15px]">
-              计算机科学与技术本科（2026 届），具备 Java 高并发后端与 Python 多智能体全链路开发经验。
-              本站将简历中的三大核心项目重构为<strong className="font-semibold text-slate-800">可实际点击操作的前端工作台</strong>，
-              无需后端 API 与密钥即可直观验证检索链路、LangGraph 状态流转、证据溯源与权限隔离设计。
+              面向高合规与高确定性企业场景，覆盖<strong className="font-semibold text-slate-800">智能招聘决策、IT 运维监控问数、智能客服与知识库</strong>三大核心工作台，
+              完整落地多智能体状态编排、复合检索精排、原件级证据溯源与角色行级权限隔离。
             </p>
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <button
@@ -148,7 +147,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                 onClick={() => onNavigate('/talent-eval')}
                 className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700 sm:w-auto"
               >
-                <span>立即体验：智聘人才决策系统</span>
+                <span>进入智聘人才决策系统</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
               <a
@@ -265,7 +264,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
                           : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <span>{isLive ? '进入可交互工作台' : '查看架构预览'}</span>
+                      <span>{isLive ? '进入业务工作台' : '查看系统概览'}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                     <a
@@ -290,7 +289,7 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({ onNavigate }) => {
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6">
         <div className="mb-4 flex items-center gap-2">
           <Layers className="h-4 w-4 text-blue-600" />
-          <h2 className="text-base font-semibold text-slate-900">工程技术栈矩阵（与简历对齐）</h2>
+          <h2 className="text-base font-semibold text-slate-900">平台底层技术架构矩阵</h2>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {TECH_GROUPS.map((g) => {

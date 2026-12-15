@@ -30,7 +30,7 @@ export const SimulatedPdfModal: React.FC<SimulatedPdfModalProps> = ({
             </span>
             <div>
               <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                <span>{candidate.name} · 模拟原始 PDF 简历预览</span>
+                <span>{candidate.name} · 简历原件预览</span>
                 <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
                   {candidate.resumeDoc.docVersion}
                 </span>

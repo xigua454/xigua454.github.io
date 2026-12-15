@@ -311,6 +311,41 @@ function detectSeverity(q: string): 'P1' | 'P2' | 'P3' | null {
   return null;
 }
 
+export function detectOpsRegionMention(q: string): RegionName | null {
+  return detectRegionFilter(q);
+}
+
+export function isUnrecognizedOpsQuery(q: string): boolean {
+  const keywords = [
+    '故障',
+    'p1',
+    'p2',
+    'p3',
+    '设备',
+    '在线',
+    '离线',
+    '工单',
+    '闭环',
+    'rca',
+    'mtta',
+    '响应',
+    '机房',
+    '华北',
+    '华东',
+    '华南',
+    '西南',
+    '北京',
+    '上海',
+    '杭州',
+    '深圳',
+    '成都',
+    '廊坊',
+    '张家口',
+  ];
+  const lower = q.toLowerCase();
+  return !keywords.some((k) => lower.includes(k));
+}
+
 export function executeOpsQuery(rawQuestion: string, role: OpsRole): OpsQueryExecutionResult {
   const question = rawQuestion.trim();
   const parsedRegion = detectRegionFilter(question);
@@ -577,7 +612,7 @@ ORDER BY online_rate_pct ASC;`,
       chartTitle: '各机房设备在线率排序（%）',
       columns: ['大区', '机房名称', '设备在线率', '统计样本说明', '健康评级'],
       rows,
-      summary: `已走 **简单任务快路径** 实时扫描内存表 \`idc_devices\`（自动剔除割接维护设备）：在【${role.label}】视野内${extraRegionNote}，在线率最低机房为 **${
+      summary: `已完成 **单表直连查询** 检索 \`idc_devices\`（自动剔除计划割接维护设备）：在【${role.label}】权限范围内${extraRegionNote}，当前在线率最低机房为 **${
         lowest ? `${lowest.idcName}（${lowest.primaryValue}%）` : '暂无数据'
       }**。`,
     };
@@ -623,7 +658,7 @@ ORDER BY unclosed_orders DESC;`,
       chartTitle: '各机房未闭环运维工单数（单）',
       columns: ['大区', '机房名称', '未闭环工单', '统计说明', '状态'],
       rows,
-      summary: `已走 **简单任务快路径** 查询 \`ops_work_orders\`：在【${role.label}】权限下${extraRegionNote}，共命中 ${wos.length} 张工单，其中未闭环 **${rows.reduce((s, r) => s + r.primaryValue, 0)} 单**。`,
+      summary: `已完成 **单表直连查询** 检索 \`ops_work_orders\`：在【${role.label}】权限范围内${extraRegionNote}，共命中 ${wos.length} 张工单，其中待闭环 **${rows.reduce((s, r) => s + r.primaryValue, 0)} 单**。`,
     };
   }
 
@@ -684,8 +719,8 @@ ORDER BY incident_count DESC;`,
     chartTitle: `${periodLabel}${effectiveRegion ? effectiveRegion : '全网'} ${sevFilter} 级故障分布（起）`,
     columns: ['大区', '机房名称', `${sevFilter} 故障数`, '平均响应说明', '状态'],
     rows,
-    summary: `已走 **简单任务快路径** 实时计算 \`incident_records\`（${periodLabel} · ${sevFilter} 级）：在【${role.label}】视野内${extraRegionNote}，共发生 **${totalCount} 起** 真实故障${
-      rows[0] ? `，其中 **${rows[0].idcName}** 最多（${rows[0].primaryValue} 起）` : ''
+    summary: `已完成 **单表直连查询** 聚合 \`incident_records\`（${periodLabel} · ${sevFilter} 级）：在【${role.label}】权限范围内${extraRegionNote}，共记录 **${totalCount} 起** 真实故障${
+      rows[0] ? `，其中 **${rows[0].idcName}** 最高（${rows[0].primaryValue} 起）` : ''
     }。`,
   };
 }

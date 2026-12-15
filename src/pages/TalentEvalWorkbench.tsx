@@ -7,14 +7,11 @@ import {
   Check,
   CheckCircle2,
   ClipboardCopy,
-  Database,
   Eye,
   FileText,
   FileUp,
   Filter,
-  GitMerge,
   Info,
-  Layers,
   Loader2,
   Lock,
   Play,
@@ -41,6 +38,13 @@ import {
   type DimensionStatus,
   type EducationLevel,
 } from '../data/talentEvalData';
+import {
+  ArchDrawerTrigger,
+  ArchSpecDrawer,
+  FeedbackModal,
+  MobileTabCapsule,
+  PipelineStepStrip,
+} from '../components/EnterpriseUi';
 import { ResumeUploadModal } from '../components/ResumeUploadModal';
 import { SimulatedPdfModal } from '../components/SimulatedPdfModal';
 
@@ -109,7 +113,8 @@ export const TalentEvalWorkbench: React.FC = () => {
   const [minYears, setMinYears] = useState<number>(2);
   const [requiredSkills, setRequiredSkills] = useState<string[]>(currentJd.requiredSkills);
   const [onlyShowPassed, setOnlyShowPassed] = useState<boolean>(true);
-  const [showPipelinePopover, setShowPipelinePopover] = useState(false);
+  const [archDrawerOpen, setArchDrawerOpen] = useState(false);
+  const [emptyFilterModalOpen, setEmptyFilterModalOpen] = useState(false);
 
   // Dynamic dimension weights
   const [weights, setWeights] = useState<Record<string, number>>(() =>
@@ -333,6 +338,14 @@ export const TalentEvalWorkbench: React.FC = () => {
     [onlyShowPassed, rankedCandidates],
   );
 
+  useEffect(() => {
+    if (onlyShowPassed && prefilterCount === 0) {
+      setEmptyFilterModalOpen(true);
+    } else {
+      setEmptyFilterModalOpen(false);
+    }
+  }, [onlyShowPassed, prefilterCount]);
+
   // Detect adjacent close-score pair (gap <= 3) to trigger HITL tie-breaker prompt
   const closeScorePair = useMemo(() => {
     if (tieBreakerChoices[currentJd.id]) return null;
@@ -356,11 +369,15 @@ export const TalentEvalWorkbench: React.FC = () => {
 
   const selectedCandidate: CandidateProfile | null = selectedRow?.candidate ?? null;
 
-  // Scroll & flash PDF chunk when clicking an evidence badge
+  // Scroll & flash PDF chunk when clicking an evidence badge (open modal on mobile)
   const handleLocateEvidence = (chunkId: string) => {
     setRightTab('evidence');
     setActiveChunkId(chunkId);
     setFlashChunkId(chunkId);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setPdfPreviewOpen(true);
+      return;
+    }
     setTimeout(() => {
       const el = chunkRefs.current[chunkId];
       if (el) {
@@ -554,11 +571,11 @@ export const TalentEvalWorkbench: React.FC = () => {
 
   const handleDeleteCandidate = (cand: CandidateProfile) => {
     if (candidates.length <= 1) {
-      showToast('至少保留 1 份候选人档案用于演示');
+      showToast('当前岗位至少需保留 1 份候选人档案');
       return;
     }
     setCandidates((prev) => prev.filter((c) => c.id !== cand.id));
-    showToast(`已删除「${cand.name}」档案并级联清理 Milvus 向量索引`);
+    showToast(`已归档移除「${cand.name}」并同步清理检索索引`);
   };
 
   // Copy Markdown evaluation report
@@ -609,55 +626,49 @@ export const TalentEvalWorkbench: React.FC = () => {
       )}
 
       {/* Mobile Sticky 3-Tab Capsule Bar */}
-      <div className="sticky top-[92px] z-30 -mx-4 mb-3 border-b border-slate-200/80 bg-[#F8FAFC]/95 px-4 py-2 backdrop-blur-sm lg:hidden">
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-          {(
-            [
-              { id: 'config', label: '条件与权重' },
-              { id: 'list', label: `候选人列表 (${displayedCandidates.length})` },
-              { id: 'report', label: '评估报告' },
-            ] as const
-          ).map((t) => {
-            const active = mobileTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setMobileTab(t.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <MobileTabCapsule
+        tabs={[
+          { id: 'config', label: '岗位与筛选' },
+          { id: 'list', label: `候选人榜 (${displayedCandidates.length})` },
+          { id: 'report', label: '评估报告' },
+        ]}
+        activeTab={mobileTab}
+        onSelect={setMobileTab}
+      />
 
-      {/* Step 1-2: Natural Language HR Search & Live LangGraph Pipeline Strip */}
+      {/* Natural Language HR Search & Persistent Observability Strip */}
       <section
-        className={`mb-4 rounded-xl border border-blue-200 bg-white p-4 shadow-xs ${
+        className={`mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs ${
           mobileTab === 'list' ? 'block' : 'hidden lg:block'
         }`}
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
-              Agent 入口
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+              智能寻访
             </span>
             <span className="font-semibold text-slate-900">
-              自然语言找人 → Query Plan 拆解 → 模糊自动触发 HITL → LangGraph 评估出榜
+              按岗位需求自动匹配人才库并生成多维证据评估报告
             </span>
+            <button
+              type="button"
+              onClick={() => setMobileTab('config')}
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 lg:hidden"
+            >
+              当前岗位：{currentJd.title.split('（')[0]} · 筛选设置
+            </button>
           </div>
-          <span className="font-mono text-[11px] text-slate-500">
-            当前简历池：{candidates.length} 份已索引（可随时点击下方上传新简历）
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setUploadModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 lg:hidden"
+            >
+              <FileUp className="h-3.5 w-3.5 text-emerald-600" />
+              <span>导入简历</span>
+            </button>
+            <ArchDrawerTrigger onClick={() => setArchDrawerOpen(true)} />
+          </div>
         </div>
 
         <form
@@ -673,7 +684,7 @@ export const TalentEvalWorkbench: React.FC = () => {
               type="text"
               value={hrQueryInput}
               onChange={(e) => setHrQueryInput(e.target.value)}
-              placeholder="输入招聘需求，例如：找北京 3 年以上熟悉 Python、LangGraph 和 RAG 的后端（模糊输入自动触发 HITL 澄清）"
+              placeholder="输入招聘要求，如：找北京 3 年以上熟悉 Python、LangGraph 和 RAG 的后端工程师"
               className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
             />
           </div>
@@ -687,12 +698,12 @@ export const TalentEvalWorkbench: React.FC = () => {
             ) : (
               <Play className="h-3.5 w-3.5" />
             )}
-            <span>{evalStage === 'running' ? 'LangGraph 执行中...' : '启动 LangGraph 评估'}</span>
+            <span>{evalStage === 'running' ? '正在评估...' : '智能检索评估'}</span>
           </button>
         </form>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="text-slate-400">快捷场景：</span>
+          <span className="text-slate-400">常用寻访模板：</span>
           <button
             type="button"
             onClick={() =>
@@ -700,18 +711,18 @@ export const TalentEvalWorkbench: React.FC = () => {
                 '找北京 2 年以上熟悉 Python、LangGraph、RAG 的 AI Agent 后端工程师',
               )
             }
-            className="rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-0.5 font-medium text-emerald-800 hover:bg-emerald-100"
+            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700"
           >
-            🟢 清晰需求示例
+            AI Agent 后端（≥2年）
           </button>
           <button
             type="button"
             onClick={() =>
               handleStartEvalFromQuery('帮我找一个靠谱的 AI 后端工程师，能扛事就行')
             }
-            className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800 hover:bg-amber-100"
+            className="rounded-full border border-amber-200 bg-amber-50/70 px-2.5 py-0.5 font-medium text-amber-800 hover:bg-amber-100"
           >
-            🟡 模糊需求示例（自动触发 HITL）
+            宽泛需求（触发口径澄清）
           </button>
           <button
             type="button"
@@ -720,51 +731,45 @@ export const TalentEvalWorkbench: React.FC = () => {
                 '找北京 3 年以上熟悉 Java、SpringBoot、MySQL 高并发的后端工程师',
               )
             }
-            className="rounded-full border border-blue-200 bg-blue-50/70 px-2.5 py-0.5 font-medium text-blue-800 hover:bg-blue-100"
+            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700"
           >
-            🔵 Java 高并发岗位
+            Java 分布式后端（≥3年）
           </button>
         </div>
 
-        {/* Live Inline Execution Progress Bar */}
-        {evalStage !== 'done' && (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
-            <div className="mb-2 flex items-center justify-between text-xs font-semibold">
-              <span className="text-blue-900">
-                {evalStage === 'hitl_paused'
-                  ? '⏸ LangGraph 已在 Checkpoint 挂起：检测到需求模糊，等待 HR 澄清...'
-                  : '⚡ LangGraph 决策主图实时执行中...'}
-              </span>
-              <span className="font-mono text-[11px] text-blue-700">
-                节点 {activeRunNodeIdx + 1} / 5
-              </span>
-            </div>
-            <div className="grid grid-cols-5 gap-1.5 text-[10px]">
-              {['1. Query Plan', '2. SQL+RRF检索', '3. 动态维度', '4. 并行Subagent', '5. 证据定级'].map(
-                (label, idx) => {
-                  const completed = idx < activeRunNodeIdx;
-                  const current = idx === activeRunNodeIdx;
-                  return (
-                    <div
-                      key={label}
-                      className={`rounded px-2 py-1 text-center font-medium ${
-                        current && evalStage === 'hitl_paused'
-                          ? 'bg-amber-500 text-white'
-                          : current
-                            ? 'bg-blue-600 text-white'
-                            : completed
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-white text-slate-400'
-                      }`}
-                    >
-                      {label}
-                    </div>
-                  );
-                },
-              )}
-            </div>
-          </div>
-        )}
+        <div className="mt-3">
+          <PipelineStepStrip
+            title={
+              evalStage === 'hitl_paused'
+                ? '需求口径待确认（已暂停）'
+                : evalStage === 'running'
+                  ? '多维取证评估执行中'
+                  : prefilterCount === 0
+                    ? '硬性门槛未命中 · 评估已早停'
+                    : '评估链路就绪'
+            }
+            steps={[
+              '1. 需求解析',
+              '2. 预筛与召回',
+              '3. 维度对齐',
+              '4. 并行取证',
+              '5. 证据定级',
+            ]}
+            activeIdx={prefilterCount === 0 && evalStage === 'done' ? 1 : activeRunNodeIdx}
+            status={
+              evalStage === 'running'
+                ? 'running'
+                : evalStage === 'hitl_paused'
+                  ? 'paused'
+                  : prefilterCount === 0
+                    ? 'error'
+                    : 'done'
+            }
+            summaryText={`人才库 1,200 份 → 达标 ${prefilterCount} 人 → 当前展示 ${displayedCandidates.length} 人`}
+            actionLabel="查看节点追踪"
+            onAction={runLangGraphTrace}
+          />
+        </div>
       </section>
 
       {/* Top Control Strip */}
@@ -776,9 +781,9 @@ export const TalentEvalWorkbench: React.FC = () => {
         <div className="flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="shrink-0 text-xs font-semibold text-slate-500">目标岗位 JD</span>
+              <span className="shrink-0 text-xs font-semibold text-slate-500">招聘岗位</span>
               <select
-                aria-label="选择目标岗位 JD"
+                aria-label="选择招聘岗位"
                 value={selectedJdId}
                 onChange={(e) => handleSelectJd(e.target.value)}
                 className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
@@ -791,13 +796,13 @@ export const TalentEvalWorkbench: React.FC = () => {
               </select>
             </div>
 
-            <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
 
             {/* Hard Filters */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1 font-medium text-slate-500">
                 <Filter className="h-3.5 w-3.5" />
-                硬性预筛：
+                准入门槛：
               </span>
               <select
                 aria-label="最低学历"
@@ -822,8 +827,8 @@ export const TalentEvalWorkbench: React.FC = () => {
                 <option value={4}>≥ 4 年经验</option>
               </select>
 
-              <div className="flex flex-wrap items-center gap-1" title="必选技能 AND 过滤：蓝色表示必须具备，实时触发 SQL 预筛">
-                <span className="text-[11px] font-medium text-slate-400">必选技能(AND)：</span>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-[11px] font-medium text-slate-400">必备技能：</span>
                 {availableSkillPool.slice(0, 6).map((sk) => {
                   const active = requiredSkills.includes(sk);
                   return (
@@ -831,7 +836,6 @@ export const TalentEvalWorkbench: React.FC = () => {
                       key={sk}
                       type="button"
                       onClick={() => toggleSkill(sk)}
-                      title={active ? `点击取消必选技能 ${sk}` : `点击将 ${sk} 设为必选技能`}
                       className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
                         active
                           ? 'bg-blue-600 text-white'
@@ -846,45 +850,15 @@ export const TalentEvalWorkbench: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Actions & Funnel */}
+          {/* Right Business Actions */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-700 tabular-nums">
-              <span>1,200 份库</span>
-              <span className="text-slate-400">→</span>
-              <span className="font-semibold text-blue-700">SQL 预筛 {prefilterCount} 人</span>
-              <span className="text-slate-400">→</span>
-              <span className="font-semibold text-emerald-700">展示 {displayedCandidates.length} 人</span>
-            </div>
-
             <button
               type="button"
               onClick={() => setUploadModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
             >
               <FileUp className="h-3.5 w-3.5 text-emerald-600" />
-              <span>+ 上传简历入库</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPipelinePopover((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                showPipelinePopover
-                  ? 'border-blue-300 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Database className="h-3.5 w-3.5" />
-              <span>SQL & 召回管道</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={runLangGraphTrace}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700"
-            >
-              <Play className="h-3.5 w-3.5" />
-              <span>运行 LangGraph 链路</span>
+              <span>+ 导入候选人简历</span>
             </button>
 
             <button
@@ -893,51 +867,10 @@ export const TalentEvalWorkbench: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
             >
               <Zap className="h-3.5 w-3.5 text-amber-600" />
-              <span>演示 HITL 澄清</span>
+              <span>口径复核</span>
             </button>
           </div>
         </div>
-
-        {/* SQL & Retrieval Pipeline Popover */}
-        {showPipelinePopover && (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-slate-50 p-3.5 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold text-slate-900">
-                <GitMerge className="h-4 w-4 text-blue-600" />
-                <span>Pydantic Query Plan + 参数化 SQL 预筛 + 混合召回精排链路</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPipelinePopover(false)}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <div className="rounded-md border border-slate-200 bg-white p-2.5">
-                <div className="text-[11px] font-semibold text-slate-500">
-                  1. 字段白名单 + SQLAlchemy 参数化预筛（模型不接触 SQL）
-                </div>
-                <pre className="mt-1.5 overflow-x-auto font-mono text-[11px] text-slate-800">
-                  {currentJd.queryPlanSummary.sqlTemplate}
-                </pre>
-              </div>
-              <div className="rounded-md border border-slate-200 bg-white p-2.5">
-                <div className="text-[11px] font-semibold text-slate-500">
-                  2. 双路召回（Dense + BM25）→ RRF (k=60) → Cross-Encoder 精排
-                </div>
-                <p className="mt-1.5 text-slate-700">
-                  语义检索 Query：<span className="font-medium text-blue-700">{currentJd.queryPlanSummary.semanticQuery}</span>
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  当前实时参数：education &gt;= &quot;{minEdu}&quot; · years &gt;= {minYears} · skills CONTAINS{' '}
-                  {JSON.stringify(requiredSkills)}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
       </section>
 
       {/* Main 3-Column Enterprise Workbench */}
@@ -1005,39 +938,30 @@ export const TalentEvalWorkbench: React.FC = () => {
             </div>
           </div>
 
-          {/* Storage Separation & Golden Dataset Card */}
+          {/* Position Recruitment Specification Summary */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-              <Layers className="h-4 w-4 text-blue-600" />
-              <span>四存储职责分离 & 评测基线</span>
+              <ShieldCheck className="h-4 w-4 text-blue-600" />
+              <span>当前岗位录用规格</span>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-md border border-slate-100 bg-slate-50 p-2">
-                <div className="font-mono font-semibold text-slate-800">PostgreSQL</div>
-                <div className="text-slate-500">事实定级与文档版本</div>
+            <dl className="mt-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                <dt className="text-slate-500">用人部门</dt>
+                <dd className="font-medium text-slate-800">{currentJd.department}</dd>
               </div>
-              <div className="rounded-md border border-slate-100 bg-slate-50 p-2">
-                <div className="font-mono font-semibold text-slate-800">MinIO</div>
-                <div className="text-slate-500">PDF 原件与解析产物</div>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                <dt className="text-slate-500">工作地 / 薪资</dt>
+                <dd className="font-medium text-slate-800">
+                  {currentJd.city} · {currentJd.salaryRange}
+                </dd>
               </div>
-              <div className="rounded-md border border-slate-100 bg-slate-50 p-2">
-                <div className="font-mono font-semibold text-slate-800">Redis</div>
-                <div className="text-slate-500">异步任务与幂等锁</div>
+              <div className="flex items-center justify-between">
+                <dt className="text-slate-500">在库候选人</dt>
+                <dd className="font-mono font-semibold text-blue-700">{candidates.length} 份档案</dd>
               </div>
-              <div className="rounded-md border border-slate-100 bg-slate-50 p-2">
-                <div className="font-mono font-semibold text-slate-800">Milvus</div>
-                <div className="text-slate-500">仅承担召回 · 级联清理</div>
-              </div>
-            </div>
-
-            <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-[11px]">
-              <div className="font-semibold text-blue-900">320 条 Golden Dataset 实测</div>
-              <div className="mt-1.5 grid grid-cols-2 gap-y-1 font-mono text-slate-700 tabular-nums">
-                <span>Top-10 召回：92.6%</span>
-                <span>条件抽取：94.2%</span>
-                <span>引用支持：96.3%</span>
-                <span>越权拦截：100%</span>
-              </div>
+            </dl>
+            <div className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
+              评估准则：每项结论须关联简历原文片段；材料缺失或履历时间冲突项独立标记待核验，不直接折算为 0 分。
             </div>
           </div>
         </aside>
@@ -1362,12 +1286,30 @@ export const TalentEvalWorkbench: React.FC = () => {
                       </div>
                     )}
 
+                    {/* Inline Evidence Quote Expansion + Clickable Locate Badges */}
+                    {dimEval.evidenceRefs.length > 0 && (
+                      <div className="mt-2 space-y-1.5">
+                        {dimEval.evidenceRefs.map((ref) => (
+                          <blockquote
+                            key={`q-${ref.chunkId}`}
+                            className={`rounded-r-md border-l-2 px-2.5 py-1.5 text-[11px] leading-relaxed ${
+                              ref.matchType === 'conflict_detected'
+                                ? 'border-rose-400 bg-rose-50/50 text-rose-900'
+                                : 'border-blue-400 bg-slate-50/90 text-slate-700'
+                            }`}
+                          >
+                            “{ref.quote}”
+                          </blockquote>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Clickable Evidence Badges + Inline HITL Trigger for null */}
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {dimEval.evidenceRefs.length === 0 ? (
                           <span className="text-[11px] italic text-slate-400">
-                            无可用原文片段（未编造引用）
+                            未检索到直接原文佐证
                           </span>
                         ) : (
                           dimEval.evidenceRefs.map((ref) => {
@@ -1387,7 +1329,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                               >
                                 <FileText className="h-3 w-3" />
                                 <span>
-                                  P{ref.page} · {ref.chunkId}
+                                  定位原件 P{ref.page} · {ref.chunkId}
                                 </span>
                               </button>
                             );
@@ -1409,7 +1351,7 @@ export const TalentEvalWorkbench: React.FC = () => {
                           className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100"
                         >
                           <Zap className="h-3 w-3 text-amber-600" />
-                          <span>HITL 补充证据 / 人工核验</span>
+                          <span>人工补证核验</span>
                         </button>
                       )}
                     </div>
@@ -2178,6 +2120,73 @@ export const TalentEvalWorkbench: React.FC = () => {
         </div>
       )}
 
+      {/* Empty Hard-Filter Early-Stop Feedback Modal */}
+      <FeedbackModal
+        open={emptyFilterModalOpen}
+        tone="warning"
+        title="准入筛选未命中候选人（评估已自动早停）"
+        description={`当前筛选口径（${minEdu === '全部' ? '学历不限' : `${minEdu}及以上`} · ≥ ${minYears} 年经验${
+          requiredSkills.length > 0 ? ` · 必备 ${requiredSkills.join(' / ')}` : ''
+        }）在人才库中命中 0 人，系统已自动终止后续多维评估以节约计算资源。`}
+        primaryLabel="重置为岗位默认门槛"
+        onPrimary={() => {
+          resetHardFilters();
+          setEmptyFilterModalOpen(false);
+        }}
+        secondaryLabel="保留条件"
+        onClose={() => setEmptyFilterModalOpen(false)}
+      />
+
+      {/* System Architecture & Evaluation Benchmarks Drawer */}
+      <ArchSpecDrawer
+        open={archDrawerOpen}
+        onClose={() => setArchDrawerOpen(false)}
+        title="智聘人才决策系统 · 架构与评测基线"
+        subtitle="LangGraph 多智能体并行取证 + 四存储职责分离"
+        metrics={[
+          { value: '92.6%', label: 'Top-10 候选人召回率', note: '320 条 Golden Dataset 实测' },
+          { value: '94.2%', label: '结构化条件抽取准确率', note: 'Pydantic Query Plan 校验' },
+          { value: '96.3%', label: '推荐结论引用支持率', note: '原文连续匹配 + 版本坐标核验' },
+          { value: '100%', label: '跨租户越权拦截率', note: 'MCP 只读工具统一 404 隔离' },
+        ]}
+        sections={[
+          {
+            title: '四存储职责分离与三段幂等入库',
+            badge: 'Storage',
+            items: [
+              'PostgreSQL：持久化结构化事实、定级结论与文档版本号（docVersion）',
+              'MinIO：归档原始 PDF 简历与 MinerU 版面结构树产物',
+              'Redis：承载异步解析队列与三段入库幂等锁',
+              'Milvus：专司稠密向量召回，删档时级联清理向量防止脏召回',
+            ],
+          },
+          {
+            title: 'LangGraph 状态机与可信证据协议',
+            badge: 'LangGraph + MCP',
+            items: [
+              '业务 State 与只读 Runtime Context 隔离，按候选人 × 维度 Send() 并行派发 Subagent',
+              '单分支超时或证据缺失仅在分支内降级为 null，不阻塞全局决策主图',
+              'Checkpoint 持久化支持模糊需求澄清、分差 ≤3 分人工择优与局部重算',
+            ],
+          },
+        ]}
+        extraContent={
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+            <div className="font-bold text-slate-900">当前岗位参数化预筛与混合检索管道</div>
+            <p className="mt-1 text-[11px] text-slate-500">
+              字段白名单 + SQLAlchemy 参数化预筛（模型不直接拼写 SQL）→ Dense + BM25 双路 RRF(k=60) → Cross-Encoder 精排
+            </p>
+            <pre className="mt-2 overflow-x-auto rounded bg-slate-900 p-2.5 font-mono text-[10px] text-blue-100">
+              {currentJd.queryPlanSummary.sqlTemplate}
+            </pre>
+            <div className="mt-2 font-mono text-[10px] text-slate-600">
+              实时参数：edu &gt;= &quot;{minEdu}&quot; · years &gt;= {minYears} · skills @&gt;{' '}
+              {JSON.stringify(requiredSkills)}
+            </div>
+          </div>
+        }
+      />
+
       {/* Resume Upload & 3-Stage Ingestion Modal */}
       <ResumeUploadModal
         open={uploadModalOpen}
@@ -2185,7 +2194,7 @@ export const TalentEvalWorkbench: React.FC = () => {
         onCandidateAdded={handleCandidateAdded}
       />
 
-      {/* Simulated A4 PDF Resume Modal */}
+      {/* A4 PDF Resume Original Modal */}
       <SimulatedPdfModal
         open={pdfPreviewOpen}
         candidate={selectedCandidate}
